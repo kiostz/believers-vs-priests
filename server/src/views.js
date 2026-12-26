@@ -73,7 +73,7 @@ export const view = (g, i, o = {}) => {
   }
 
   function event() {
-    const e = N.ev, shut = N.shut.includes(g.n + ':' + i), b = { ...base, night: g.round }, say = text => ['late', { ...b, event: e.role, text }];
+    const e = N.ev, shut = N.shut.includes(e.role + ':' + i), b = { ...base, night: g.round }, say = text => ['late', { ...b, event: e.role, text }];
     if (e.who === i) {
       if (e.result === 'show' || (e.result && shut)) return say('Your part is done.');
       if (e.result) return ['pick', { ...b, act: e.role, players: wall(), picked: e.target, result: e.result, note: (ANSWER[e.role] || {})[e.result] || '' }];

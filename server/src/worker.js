@@ -21,7 +21,7 @@ export class TheRoom extends DurableObject {
     super(ctx, env); const sql = ctx.storage.sql, open = new Map();
     sql.exec('CREATE TABLE IF NOT EXISTS kept (id TEXT PRIMARY KEY, text TEXT) WITHOUT ROWID');
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PING)); // signs of life are answered without waking this object
-    const conn = ws => { let c = open.get(ws); if (!c) { const a = ws.deserializeAttachment() || {}; c = { ws, me: a.me || null, ok: !!a.ok, ip: a.ip || '', at: a.at || 0, keep: () => { try { ws.serializeAttachment({ me: c.me, ok: c.ok, ip: c.ip, at: c.at }); } catch { /* it is closed */ } } }; open.set(ws, c); } return c; };
+    const conn = ws => { let c = open.get(ws); if (!c) { const a = ws.deserializeAttachment() || {}; c = { ws, me: a.me || null, ok: !!a.ok, ip: a.ip || '', at: a.at || 0, last: a.last, keep: () => { try { ws.serializeAttachment({ me: c.me, ok: c.ok, ip: c.ip, at: c.at, last: c.last }); } catch { /* it is closed */ } } }; open.set(ws, c); } return c; };
     this.conn = conn; this.open = open;
     const io = {
       now: () => Date.now(),

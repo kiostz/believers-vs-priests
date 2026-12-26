@@ -10,6 +10,7 @@ const memory = {}, store = { // some browsers refuse to keep anything; the game 
   set: (k, x) => { memory[k] = x; try { localStorage.setItem('believers-vs-priests ' + SEAT + ' ' + k, x); } catch { /* kept in memory */ } },
 };
 
+let token = store.get('token') || ''; // each page keeps its own seat, also if the link is open twice
 let V = null;           // the last view from the referee: { s: screen, d: data, n: step, ends, len }
 let L = {};             // what this phone keeps to itself during one step: chosen but not sent, card open, passage closed
 let P = {};             // which page is open in the room: { roles, door }
@@ -26,7 +27,7 @@ const connect = async () => {
   const mark = ws = {}, fine = tries ? await reach() : null; if (ws !== mark) return; // first an ordinary request, then the connection, never both at once
   let s; try { s = new WebSocket(BASE.replace(/^http/, 'ws') + '/ws'); } catch { ws = null; later(); return; } ws = s;
   const hang = setTimeout(() => { if (s.readyState === 1) return; lost(s); if (fine) fresh(); }, 6000); // the network is fine, but the browser cannot connect any more: load the page again
-  s.onopen = () => { clearTimeout(hang); heard = Date.now(); send({ t: 'hello', v: VERSION, token: store.get('token') || undefined }); };
+  s.onopen = () => { clearTimeout(hang); heard = Date.now(); send({ t: 'hello', v: VERSION, token: token || undefined }); };
   s.onmessage = e => { heard = Date.now(); let m; try { m = JSON.parse(e.data); } catch { return; } if (ws === s && ON[m.t]) ON[m.t](m); };
   s.onclose = s.onerror = () => { clearTimeout(hang); lost(s); };
 };
@@ -42,21 +43,23 @@ const add = (have, m) => { const all = new Map((m.all ? [] : have).map(l => [l.i
 const ON = {
   alive: () => {},
   view: m => {
-    const first = !open, was = V; open = true; tries = 0; trouble = ''; skew = m.now - Date.now();
+    const first = !open, was = V; open = true; tries = 0; trouble = ''; skew = first ? m.now - Date.now() : Math.max(skew, m.now - Date.now()); // a view that comes late must not give more time
     if (!was || was.n !== m.n || was.s === 'end' !== (m.s === 'end')) { clearTimeout(L.t); L = {}; if (was && was.s === 'priests') { const f = el.querySelector('.compose input'); if (f) f.value = ''; sent = ''; } /* a half-typed whisper must never stand in the open talk */ if (m.s === 'morning' || m.s === 'rise') flicker(); }
-    V = m; if (m.s !== 'room') P = {}; if (m.s !== 'priests') whisper = whisper.filter(() => m.s !== 'talk');
+    V = m; if (m.s !== 'room') P = {}; if (m.s !== 'priests') whisper = []; // never into another night, or into another game
+    if (was && was.s === 'enter' && m.s === 'enter' && !was.d.playing !== !m.d.playing) D.problem = ''; // it belongs to the game that is over
     if (m.s === 'room' || m.n) { inside = true; D.problem = ''; if (m.s === 'room' && !store.get('how')) { store.set('how', '1'); L.box = 'how'; } }
     if (first && m.s === 'enter' && !m.d.member && inside && !m.d.playing) { inside = false; enter(); } // this phone was off the list for a while: it walks in again by itself
     draw();
   },
   chat: m => { talk = add(talk, m); if (sent && m.lines.some(l => l.text === sent && V && l.who === V.d.me)) taken(); draw(); },
   whisper: m => { whisper = add(whisper, m); if (sent && m.lines.some(l => l.text === sent)) taken(); draw(); },
-  you: m => { store.set('token', m.token); D.problem = ''; P = {}; },
-  no: m => { if (m.why === 'fast') { L.slow = true; clearTimeout(L.t2); L.t2 = setTimeout(() => { L.slow = false; draw(); }, 4000); } else if (m.why === 'asked') L.box = 'soon'; else { D.problem = m.why; if (m.why !== 'code' && m.why !== 'many' && V && V.s === 'room') P = { door: true }; } draw(); },
+  you: m => { token = m.token; store.set('token', token); D.problem = ''; P = {}; },
+  no: m => { if (m.why === 'fast') { L.said = 0; L.slow = true; clearTimeout(L.t2); L.t2 = setTimeout(() => { L.slow = false; draw(); }, 4000); } else if (m.why === 'asked') L.box = 'soon'; else { D.problem = m.why; if (m.why !== 'code' && m.why !== 'many' && V && V.s === 'room') P = { door: true }; } draw(); },
   moved: () => { away = true; V = null; talk = []; whisper = []; draw(); },
   old: () => { old = true; draw(); setTimeout(() => location.reload(), 60000); },
 };
-const taken = () => { const f = el.querySelector('.compose input'); if (f && f.value.trim().replace(/\s+/g, ' ') === sent) f.value = ''; sent = ''; };
+const plain = s => s.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim(); // the same as clean() in room.js
+const taken = () => { const f = el.querySelector('.compose input'); if (f && plain(f.value) === sent) f.value = ''; sent = ''; };
 
 /* ---------- drawing ---------- */
 SCREENS.BOX.soon = ['key', 'One moment', 'Somebody has asked for the key a moment ago. Try again in a minute.', ['Got it', 'type']];
@@ -66,7 +69,7 @@ const chatApp = /MicroMessenger|WhatsApp|Line\/|FBAN|FBAV|FB_IAB|Instagram|Teleg
 const draw = () => {
   let s = V ? V.s : 'enter', v = V ? { ...V.d } : {};
   if (V && V.n) { v.lamp = V.len ? left() / V.len : 0; v.left = V.ends ? clock(left()) : ''; }
-  if (s === 'room' && P.door) { s = 'enter'; v = { member: true, inside: v.players.length }; }
+  if (s === 'room' && P.door) { s = 'enter'; v = { member: true, inside: v.players.length, box: v.box, boxData: v.boxData }; }
   if (s === 'enter') Object.assign(v, { name: D.name, look: D.look, problem: D.problem, trouble, hint: chatApp ? 'Better open this page in Safari or Chrome, so that you do not lose your seat.' : '' });
   if (s === 'room' && P.roles) { const guest = v.me === v.host ? '' : v.players[v.host].name; s = 'roles'; v = { ...v, n: Math.max(SCREENS.LEAST, v.players.length), guest, counts: P.counts || v.counts }; }
   if (s === 'room') v.copied = P.copied;
@@ -76,7 +79,7 @@ const draw = () => {
   if (s === 'morning' || s === 'rise') v.still = L.still;
   if (s === 'priests') v.chat = [{ note: v.intro, icon: 'hood' }, ...whisper]; else if (s === 'talk' || s === 'asleep') v.chat = talk;
   if (v.chat && L.slow) v.chat = [...v.chat, { note: 'One moment. That was very fast.', icon: 'lamp' }];
-  v.peek = L.peek; if (v.box && L.closed === v.box) v.box = ''; if (L.box) { v.box = L.box; v.boxData = L.data; }
+  v.peek = L.peek; if (v.box && L.closed === v.box) v.box = ''; if (L.box && !v.box) { v.box = L.box; v.boxData = L.data; } // a question of the referee comes first
   if (old) v.box = 'old'; else if (away) v.box = 'moved'; else if (V && !open) v.box = 'lost';
   const wide = s === 'talk' && innerWidth >= 1000; if (wide) s = 'desk'; el.classList.toggle('wide', wide);
   SCREENS.show(el, s, v);
@@ -93,7 +96,7 @@ const fit = () => { // at least 360 pixels wide, and never behind the keyboard
 
 /* ---------- what the player does ---------- */
 const deed = (act, more) => send({ t: 'do', do: act, n: V.n, ...more });
-const enter = () => { const f = el.querySelector('input[name=name]'); if (f) D.name = f.value; store.set('name', D.name); store.set('look', D.look); if (!D.name.trim()) { D.problem = 'empty'; draw(); return; } if (V && V.s === 'room') P = {}; send({ t: 'enter', name: D.name, look: D.look }); };
+const enter = () => { const f = el.querySelector('input[name=name]'); if (f) D.name = f.value; store.set('name', D.name); store.set('look', D.look); if (!D.name.trim()) { D.problem = 'empty'; draw(); return; } if (V && V.s === 'room') P = {}; if (!send({ t: 'enter', name: D.name, look: D.look })) inside = true; /* not connected yet: it walks in by itself */ };
 const mix = f => { const c = { ...(P.counts || V.d.counts) }; f(c); P.counts = c; send({ t: 'mix', counts: c }); clearTimeout(P.t); P.t = setTimeout(() => { P.counts = null; draw(); }, 1500); };
 const DO = {
   letters: () => { const k = UI.LETTERS[(UI.LETTERS.indexOf(store.get('letters') || 'pixel') + 1) % 3]; store.set('letters', k); UI.letters(k); },
@@ -116,12 +119,12 @@ const DO = {
 el.addEventListener('click', e => {
   stay(); const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.matches('.win[data-i]')) {
-    const i = +b.dataset.i; if (V.s === 'room') { if (i === V.d.me) { P = { door: true }; D.problem = ''; } else if (V.d.me === V.d.host) { L.box = 'give'; L.give = i; L.data = { name: V.d.players[i].name }; } }
+    const i = +b.dataset.i; if (V.s === 'room') { if (i === V.d.me) { P = { door: true }; D.problem = ''; D.name = V.d.players[i].name; D.look = V.d.players[i].look; } else if (V.d.me === V.d.host) { L.box = 'give'; L.give = i; L.data = { name: V.d.players[i].name }; } }
     else if (V.s === 'pick') L.picked = i; else if (V.s === 'priests' || V.s === 'vote') { V.d.picked = i; send({ t: 'pick', n: V.n, seat: i }); }
   } else { const act = b.dataset.do; if (!act || act === 'say') return; if (DO[act]) DO[act](b.dataset.role); else deed(act); }
   draw();
 });
-el.addEventListener('submit', e => { e.preventDefault(); const f = e.target.querySelector('input'), text = f.value.trim().replace(/\s+/g, ' '); if (text && V && send({ t: 'say', n: V.n, text })) sent = text; });
+el.addEventListener('submit', e => { e.preventDefault(); const f = e.target.querySelector('input'), text = plain(f.value); if (!text || !V || (text === sent && L.via === ws && Date.now() - L.said < 5000)) return; /* it is on its way */ if (send({ t: 'say', n: V.n, text })) { sent = text; L.said = Date.now(); L.via = ws; } });
 let lock = null; const stay = async () => { if (lock || !navigator.wakeLock || document.hidden) return; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch { lock = null; } }; // keep the screen on
 
 /* ---------- start ---------- */

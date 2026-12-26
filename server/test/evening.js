@@ -68,7 +68,7 @@ const bench = (saved, t = 1.8e12) => {
     clear: () => b.kept.clear(), wipe: () => b.kept.clear(), wake: ms => { b.at = ms; },
   };
   b.room = new Room(io, saved);
-  b.dial = (p, token = p.token, ip = '1') => { const c = { me: null, ok: false, ip, keep() {}, phone: p }; p.c = c; p.shut = false; p.did = ''; b.conns.push(c); p.out = s => b.room.message(c, s); p.think = null; p.tell({ t: 'hello', v: 1, ...(token ? { token } : {}) }); if (!b.phones.includes(p)) b.phones.push(p); return p; };
+  b.dial = (p, token = p.token, ip = '1') => { const c = { me: null, ok: false, ip, keep() { this.kept = { me: this.me, ok: this.ok, last: this.last }; }, phone: p }; p.c = c; p.shut = false; p.did = ''; b.conns.push(c); p.out = s => b.room.message(c, s); p.think = null; p.tell({ t: 'hello', v: 1, ...(token ? { token } : {}) }); if (!b.phones.includes(p)) b.phones.push(p); return p; };
   b.hang = p => { p.shut = true; b.conns = b.conns.filter(x => x !== p.c); b.room.closed(p.c); };
   b.play = () => { for (let r = 0; r < 12; r++) { let moved = false; for (const p of b.phones) if (p.bot && !p.shut && p.seen !== p.got) { p.seen = p.got; p.answer(); moved = true; } if (!moved) return; } };
   b.pass = ms => { const end = b.t + ms; let r = 0; while (b.at && b.at <= end && r++ < 5000) { b.t = Math.max(b.t, b.at); b.at = null; b.room.tick(); b.play(); } b.t = end; };
@@ -142,12 +142,12 @@ job('nobody there: the clock stands still', ok => {
 job('the sign on a lost window, only by day', ok => {
   const b = bench(), a = b.fill(6); b.start(a); a.forEach(p => p.do('ready')); b.hang(a[5]); const got = a[0].got; b.pass(3000); ok(a[0].got === got, 'at night nobody gets a message because of a lost connection');
   ok(b.until(() => ['talk', 'asleep'].includes(a[0].v.s)), 'the talk opens'); const sign = () => a[0].v.d.players[5].lost; ok(!sign(), 'no sign at the start of the day'); b.pass(59000); ok(!sign(), 'none after 59 seconds'); b.pass(2000); ok(sign() === true, 'a sign after a minute'); b.dial(a[5]); ok(!sign(), 'gone when back');
-  const c = bench(), z = c.fill(6); c.start(z); z.forEach(p => p.do('ready')); c.hang(z[5]); c.until(() => ['talk', 'asleep'].includes(z[0].v.s)); c.pass(59000); for (const x of c.conns) delete x.last; c.pass(2000); // online a quiet room is put to sleep, and what is only in memory is gone
+  const c = bench(), z = c.fill(6); c.start(z); z.forEach(p => p.do('ready')); c.hang(z[5]); c.until(() => ['talk', 'asleep'].includes(z[0].v.s)); c.pass(59000); for (const x of c.conns) Object.assign(x, { me: null, ok: false, last: undefined }, x.kept); c.pass(2000); // online a quiet room is put to sleep, and what is only in memory is gone
   ok(z[0].v.d.players[5].lost === true, 'a sign after a minute, also if the room was put to sleep in between');
 });
 job('at night nobody gets a message when somebody else acts', ok => {
   for (const slept of [false, true]) { // online a quiet room is put to sleep after some seconds, and what is only in memory is gone
-    const b = bench(), a = b.fill(9); b.start(a); a.forEach(p => p.do('ready')); b.pass(15000); if (slept) for (const x of b.conns) delete x.last;
+    const b = bench(), a = b.fill(9); b.start(a); a.forEach(p => p.do('ready')); b.pass(15000); if (slept) for (const x of b.conns) Object.assign(x, { me: null, ok: false, last: undefined }, x.kept);
     const one = a.find(p => p.v.s === 'pick'), got = a.map(p => p.got); if (!ok(one, 'somebody chooses alone')) continue; one.answer();
     const told = a.filter((p, k) => p.got !== got[k]); ok(told.length === 1 && told[0] === one, `${slept ? 'after a sleep of the server ' : ''}${told.length} of 9 phones get a message when one player acts`);
   }

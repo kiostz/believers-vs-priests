@@ -2,7 +2,7 @@
  * It knows nothing about Cloudflare. worker.js (online) and ../local.js (on your own computer) hand it an "io":
  *   now() ms · rnd(n) whole number below n · token() long random text · conns() all open connections · send(c, text) · drop(c) · seen(c) last sign of life
  *   save(text) the whole state · line(id, text) one chat line · lines() all of them · clear() forget the chat · wipe() forget everything · wake(ms) call tick() then
- * A connection c has c.me (the member it belongs to, or null), c.ok (it has said hello), c.ip, and c.keep(), which stores these three. */
+ * A connection c has c.me (the member it belongs to, or null), c.ok (it has said hello), c.ip, c.last (a sign for the last view it got), and c.keep(), which stores these four. */
 import roles from '../../assets/roles.js';
 import { TIMES, LEAST, MOST, DECK, MAX, adapt, wrong, suggest, total, deal, act, over, stop, awake, list } from './rules.js';
 import { view, ending } from './views.js';
@@ -13,6 +13,8 @@ const clean = (s, max) => [...(typeof s === 'string' ? s : '').normalize('NFC').
 const alike = s => s.normalize('NFKD').toLowerCase().replace(/[\p{Mn}\p{Cf}\s\p{P}\u115f\u1160\u2800\u3164\uffa0]/gu, ''); // Ben, ben and B.e.n are the same name
 const TAKEN = new Set(['you', 'nobody', 'saul', 'medium', ...Object.values(roles.ROLES).map(r => alike(r.name))]);
 const fresh = () => ({ v: 1, list: [], key: null, mix: null, minutes: 5, roll: null, want: null, asked: 0, game: null, done: null, lines: 0, whispers: 0, empty: 0 });
+
+const mark = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (b >>> 0).toString(36) + (a >>> 0).toString(36); }; // a short sign for a long text
 
 export class Room {
   constructor(io, saved) { this.io = io; this.S = saved && saved.v === 1 ? saved : fresh(); this.tries = new Map(); }
@@ -35,7 +37,7 @@ export class Room {
     if (m && m.fin != null && S.done) return { s: 'end', d: { ...ending(S.done, m.fin), ...box }, n: 0 };
     if (!m || g) return { s: 'enter', d: { inside: S.list.length, full: !m && S.list.length >= MOST, playing, member: !!m, ...box }, n: 0 };
     const n = S.list.length, counts = adapt(S.mix, Math.max(LEAST, n));
-    return { s: 'room', d: { players: S.list.map(x => ({ name: x.name, look: x.look, ...(this.on(x.id) ? {} : { out: true }), ...(x.id === S.key ? { tag: 'key' } : {}) })), me: S.list.indexOf(m), host: S.list.findIndex(x => x.id === S.key), counts: S.mix && S.fits === false ? S.mix : counts, wrong: this.wrong(), own: !!S.mix, minutes: S.minutes, calling: !!S.roll, ...box }, n: 0 };
+    return { s: 'room', d: { players: S.list.map(x => ({ name: x.name, look: x.look, ...(this.on(x.id) ? {} : { out: true }), ...(x.id === S.key ? { tag: 'key' } : {}) })), me: S.list.indexOf(m), host: S.list.findIndex(x => x.id === S.key), counts: S.mix && S.fits === false ? S.mix : counts, wrong: this.wrong(), own: !!S.mix, minutes: S.minutes, calling: !!S.roll, asking: S.want ? (S.want.id === m.id ? 'You have' : (S.list.find(x => x.id === S.want.id) || {}).name + ' has') : '', ...box }, n: 0 };
   }
   wrong() { const S = this.S, n = Math.max(LEAST, S.list.length); return S.fits === false ? wrong(S.mix, n) : ''; }
   box(m) {
@@ -48,9 +50,9 @@ export class Room {
 
   /* ---------- everything that happens goes through here ---------- */
   run(fn) {
-    const io = this.io, was = new Map(io.conns().filter(c => c.ok).map(c => [c, c.last])); // what each phone has got last; unknown after a sleep of the server, then it simply gets it again
+    const io = this.io;
     this.due(); if (fn) fn(); this.tidy(); io.save(JSON.stringify(this.S)); // saved before anybody is told
-    for (const c of io.conns()) { if (!c.ok) continue; const v = JSON.stringify(this.see(c)); if (v !== was.get(c)) io.send(c, `{"t":"view","now":${io.now()},${v.slice(1)}`); c.last = v; }
+    for (const c of io.conns()) { if (!c.ok) continue; const v = JSON.stringify(this.see(c)), h = mark(v); if (h !== c.last) { io.send(c, `{"t":"view","now":${io.now()},${v.slice(1)}`); c.last = h; c.keep(); } } // c.last also survives a sleep of the server: nobody misses a change, and nobody gets a message for nothing
     io.wake(this.next());
   }
   tick() { this.run(); }

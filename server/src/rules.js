@@ -94,7 +94,7 @@ export const target = N => { let best = null; for (const k in N.marks) { const m
 const lay = (N, i, k) => { const old = N.stones[i]; if (old === k) return; if (old != null) N.marks[old].pop(); if (k == null) delete N.stones[i]; else { N.stones[i] = k; (N.marks[k] = N.marks[k] || []).push(++N.seq); } };
 
 const endNight = g => { g.night.hit = target(g.night); g.guarded = g.night.guard; return hasLate(g) ? begin(g, 'late', TIMES.late) : dawn(g); };
-const event = g => { const N = g.night, r = N.queue.shift(); if (!r) return dawn(g); N.ev = { role: r, who: seatOf(g, r), target: null, result: null }; return begin(g, 'event', TIMES.event); };
+const event = g => { const N = g.night, r = N.queue.shift(); N.vision = null; if (!r) return dawn(g); N.ev = { role: r, who: seatOf(g, r), target: null, result: null }; return begin(g, 'event', TIMES.event); };
 
 /* Falling asleep. Jesus rises three rounds later after a sacrifice, the kiss or the vote, and always if the kiss has hit in this round. */
 const sleep = (g, i, how) => {
@@ -223,7 +223,7 @@ export const act = (g, i, a) => {
       return false;
     case 'event': case 'answer': {
       const e = N.ev;
-      if (a.do === 'sleep') { if (N.shut.includes(g.n + ':' + i) || !((e.who === i && e.result) || N.vision === i)) return false; N.shut.push(g.n + ':' + i); return true; }
+      if (a.do === 'sleep') { if (N.shut.includes(e.role + ':' + i) || !((e.who === i && e.result) || N.vision === i)) return false; N.shut.push(e.role + ':' + i); return true; }
       if (g.step !== 'event' || e.who !== i || e.result || a.do !== 'act' || !right(g, i, e.role, k)) return false;
       e.target = k; e.result = SKILL[e.role](g, i, k); return true;
     }
