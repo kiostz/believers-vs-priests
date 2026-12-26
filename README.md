@@ -25,7 +25,7 @@ About 30 minutes, free, no bank card needed. Only the owner of this repository c
 1. On GitHub, make `main` the default branch, and let GitHub Pages show `main`, folder `/ (root)`.
 2. Create a free Cloudflare account and confirm the e-mail. First of all, change the account's part of the web address to a neutral name, because everybody will see it.
 3. In Cloudflare, connect this repository. On GitHub choose "Only select repositories" and only this one. Name `believers-vs-priests`, production branch `main`, root directory `server`, build watch paths `server/*` and `assets/roles.js`, preview builds off.
-4. Write the address that Cloudflare shows into `assets/settings.js`.
+4. Write the address that Cloudflare shows into `assets/settings.js`, and raise the numbers `?v=` in `index.html`, so that no phone keeps the old file.
 5. After up to 10 minutes, open the game on a phone, at home and without a VPN: `https://kiostz.github.io/believers-vs-priests/`
 
 ## What is where
