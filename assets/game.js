@@ -3,7 +3,7 @@
 (function (root) {
 'use strict';
 const { UI, SCREENS, ROLES, Art, SETTINGS } = root, VERSION = 1, el = document.getElementById('game');
-const HERE = ['localhost', '127.0.0.1'].includes(location.hostname), SEAT = HERE ? new URLSearchParams(location.search).get('seat') || '' : ''; // ?seat=2: several players on one computer, only for testing
+const HERE = /^(localhost$|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname), /* this computer, or one in the same Wi-Fi */ SEAT = HERE ? new URLSearchParams(location.search).get('seat') || '' : ''; // ?seat=2: several players on one computer, only for testing
 const BASE = HERE ? location.origin : (SETTINGS.server || '').replace(/\/$/, '');
 const memory = {}, store = { // some browsers refuse to keep anything; the game works all the same
   get: k => { try { return localStorage.getItem('believers-vs-priests ' + SEAT + ' ' + k); } catch { return memory[k] ?? null; } },
