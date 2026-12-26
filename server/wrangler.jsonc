@@ -1,0 +1,11 @@
+// Settings for Cloudflare. The name must be the same as in the Cloudflare dashboard.
+{
+  "name": "believers-vs-priests",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "TheRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TheRoom"] }],
+  "vars": { "PAGES": "https://kiostz.github.io" }, // only the game's page may connect
+  "observability": { "enabled": false }, // no logs, because they would hold visitors' addresses
+  "preview_urls": false
+}

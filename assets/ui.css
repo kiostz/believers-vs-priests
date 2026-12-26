@@ -81,7 +81,7 @@ button.win { cursor: pointer; }
 .dense .win.picked::before { left: calc(50% - 32px); top: -4px; width: 64px; height: 64px; background: var(--pick-s) center / 64px 64px no-repeat; }
 button.win:disabled:not(.out) { opacity: .45; } button.win.out:not(:disabled) .win-name { color: var(--cream); } button.win.out.locked { opacity: .45; }
 button.win:not(:disabled):hover canvas { filter: brightness(1.14); }
-.win .tag { position: absolute; left: calc(50% + 14px); top: 2px; display: flex; gap: 2px; } .dense .win .tag { top: -2px; }
+.win .tag { position: absolute; left: calc(50% + 14px); top: 2px; display: flex; gap: 2px; } .dense .win .tag { top: -2px; } .win .tag.lost { left: calc(50% - 38px); top: auto; bottom: 26px; }
 .win .stones { position: absolute; left: calc(50% - 44px); top: -4px; display: flex; align-items: center; } .dense .win .stones { left: 0; top: 0; }
 .win .stones .ico { filter: drop-shadow(0 2px 0 #120c1a); }
 .win .stones b { font: 16px/22px var(--title); margin-left: -1px; text-shadow: 2px 2px 0 #120c1a, -2px 0 0 #120c1a, 2px 0 0 #120c1a, 0 -2px 0 #120c1a, 0 2px 0 #120c1a; }
@@ -98,7 +98,7 @@ button.win:not(:disabled):hover canvas { filter: brightness(1.14); }
 .panel h3, .center { text-wrap: balance; } .panel h3 { overflow-wrap: anywhere; }
 .peek { position: absolute; inset: 0; z-index: 2; background: rgb(8 8 24 / .92); padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; } .peek > .scrolls { flex: 0 1 auto; width: 100%; } .peek > .btn { flex: none; width: 336px; max-width: 100%; }
 .peek .cast { flex: none; width: 336px; max-width: 100%; gap: 4px; justify-content: center; } .peek .cast button { width: 44px; height: 44px; padding: 0; border: 2px solid transparent; background: none; cursor: pointer; } .peek .cast button[aria-pressed=true] { border-color: var(--gold); }
-.peek > p { width: 336px; max-width: 100%; }
+.peek > p, .peek > .row { width: 336px; max-width: 100%; flex: none; } .peek .cast button { position: relative; }
 .peek.box { background: rgb(8 8 24 / .74); overflow-y: auto; } .peek.box > :first-child { margin-top: auto; } .peek.box > :last-child { margin-bottom: auto; } .peek.under { top: 62px; } /* leaves the clock in sight */ .peek.box > * { width: 336px; max-width: 100%; }
 .bar canvas { width: 36px; height: 52px; margin: -4px 0; }
 .ask { padding: 9px 12px; background: #221a2c; border-bottom: 2px solid #6a4a24; }

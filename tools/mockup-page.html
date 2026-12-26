@@ -234,7 +234,10 @@ const DO = {
   hand: (k, v) => { if (v.mic) v.hand = !v.hand; else v.box = 'mic'; }, // the first time, explain what the browser is about to ask
   card: (k, v) => { v.peek = !v.peek; },
   mute: (k, v) => { v.muted = !v.muted; },
-  nobody: (k, v) => { v.picked = null; },
+  nobody: (k, v) => { v.picked = -1; },
+  code: (k, v) => { v.box = 'code'; v.boxData = { code: v.code }; },
+  askstop: (k, v) => { v.box = 'askstop'; },
+  stop: (k, v) => { v.box = null; },
   done: (k, v) => {
     if (k !== 'vote') return; soon(k, v, 2, () => tally(v));
   },
@@ -242,7 +245,7 @@ const DO = {
 };
 const tally = v => { // the sample votes of the others, plus yours
     const by = N > 12 ? { Ben: 11, Tom: 7, Leo: 5 } : { Ben: 4, Tom: 3, Leo: 2 }, stones = {}; for (const [name, c] of Object.entries(by)) stones[id(name)] = c;
-    if (v.picked != null) stones[v.picked] = (stones[v.picked] || 0) + 1;
+    if (v.picked >= 0) stones[v.picked] = (stones[v.picked] || 0) + 1;
     const top = Math.max(...Object.values(stones)), first = Object.keys(stones).filter(i => stones[i] === top), mine = v.picked === id('Ben');
     v.awake = v.voted[1] - (first.length > 1 ? 0 : 1);
     v.result = { stones, out: first.length > 1 ? null : +first[0], by: `${top} of ${Object.values(stones).reduce((a, b) => a + b, 0)} votes: ${mine ? 'you, ' : ''}Tom, Priya, Marco${N > 12 ? ' and others' : ' and Amara'}` }; v.again = 'Try again (mockup only)';

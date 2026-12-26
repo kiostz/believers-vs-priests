@@ -1,0 +1,9 @@
+{
+  "name": "believers-vs-priests-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node local.js",
+    "test": "node test/rules.js && node test/secrets.js && node test/evening.js"
+  }
+}

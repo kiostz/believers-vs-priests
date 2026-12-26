@@ -6,9 +6,9 @@ const ROLES = {
   jesus: {
     name: 'Jesus', title: 'Saviour', skill: 'skill used at will', camp: 'blue',
     text: [
-      ['Omniscience (night 3)', 'You are shown who Samuel is and who is Red. Judas stays hidden.'],
+      ['Omniscience (night 3, if you are awake)', 'You are shown who Samuel is and who is Red. Judas stays hidden.'],
       ['Sacrifice (from night 3)', 'Each night you may take the priests’ attack yourself and fall asleep in the target’s place. Before that, “my time has not yet come”.'],
-      ['Three-day promise', 'If you fall asleep by sacrifice, by Judas’s kiss (the cross) or by the vote, you rise 3 days later and wake one sleeping Blue player with you. Nobody else is told. Rising does not win the game by itself.'],
+      ['Three-day promise', 'If you fall asleep by sacrifice, by Judas’s kiss (the cross) or by the vote, you rise 3 days later and wake one sleeping Blue player with you. Everyone sees who is back, but is not told which one is Jesus. Rising does not win the game by itself.'],
     ],
     wins: 'You bring Nicodemus over to Blue, and Blue wins.',
   },
@@ -16,7 +16,7 @@ const ROLES = {
     name: 'Samuel', title: 'Prophet', skill: 'active skill', camp: 'blue',
     text: [
       ['Inspect', 'Each night, check one player’s true camp. Thumbs up is Blue, thumbs down is Red.'],
-      ['Weakness', 'Judas always looks Blue to you.'],
+      ['Weakness', 'Judas always looks Blue to you. King Saul looks Blue as well.'],
     ],
     wins: 'Every Red player is asleep.',
   },
@@ -60,21 +60,23 @@ const ROLES = {
     name: 'Judas', title: 'Spy', skill: 'special skill', camp: 'red',
     text: [
       ['Walks alone', 'You are Red, but you do not open your eyes with the priests, and they do not know you.'],
-      ['Kiss of betrayal (from night 3, once)', 'Point at one player to find Jesus. If you are right, he goes to the cross: he cannot act that round and falls asleep when it ends. He will still rise 3 rounds later.'],
+      ['Kiss of betrayal (from night 3, once)', 'Point at one player to find Jesus. If you are right, he goes to the cross: he can talk but not vote that day, and is asleep when it ends. He will still rise 3 rounds later.'],
       ['Disguise', 'Samuel always sees you as Blue.'],
+      ['Alone at last', 'If no priest is awake any more, the attack at night is yours.'],
     ],
-    wins: 'Every Blue player is asleep, or Red equals Blue.',
+    wins: 'Every Blue player is asleep, or Red equals or outnumbers Blue.',
   },
   caiaphas: {
     name: 'Caiaphas', title: 'High priest', skill: 'special skill', camp: 'red',
-    text: [['Verdict (once)', 'At night, name one player “the accused”. The next time Samuel checks them, they look Red.']],
+    text: [['Verdict (once)', 'At night, name one player “the accused”. The next time Samuel checks them, they look Red. Judas and Nathanael always look Blue.'], ['Night raid', 'You attack together with the priests.']],
     wins: 'Every Blue player is asleep, or Red equals or outnumbers Blue.',
   },
   medium: {
-    name: 'The Medium', title: 'Upgrade role', skill: 'never dealt at the start', camp: 'grey',
+    name: 'The Medium', title: 'Upgrade role', skill: 'never dealt at the start', camp: 'red',
     text: [
       ['Summoned', 'If King Saul points at a priest at night, that priest becomes the Medium at once.'],
-      ['Glimpse the prophet', 'As you change, you are shown who Samuel is. Now Red knows the prophet.'],
+      ['Glimpse the prophet', 'As you change, you are shown who Samuel is. Now the priests know the prophet.'],
+      ['Night raid', 'You still attack with the priests.'],
     ],
     wins: 'Every Blue player is asleep, or Red equals or outnumbers Blue.',
   },
@@ -90,8 +92,9 @@ const ROLES = {
   saul: {
     name: 'King Saul', title: 'Neutral', skill: 'special skill', camp: 'grey',
     text: [
-      ['Seance', 'Each night, point at one player for guidance. If they are a priest, you call up the Medium without meaning to. Anyone else: nothing happens.'],
-      ['Shelter', 'Once she has come, secretly keep her from being voted out, and stay awake yourself.'],
+      ['Seance', 'Each night, point at one player for guidance. If they are a priest, you call up the Medium without meaning to. Anyone else, also Caiaphas: nothing happens.'],
+      ['Shelter', 'Once she has come, secretly keep her from being voted out, and stay awake yourself. Go on asking every night, only for show: if your passage stops, everybody can guess that she is here.'],
+      ['Samuel', 'You look Blue to him.'],
     ],
     wins: 'The Medium was called up, Red wins while she is awake, and you are awake at the end.',
   },
@@ -116,6 +119,7 @@ const SCRIPT = {
   medium: { ref: '1 Samuel 28:9-11', say: 'At first the woman is afraid, because Saul himself has forbidden this. He swears that no blame will fall on her. “Who should I call up for you?” she asks. “Call Samuel for me,” he says.', ask: 'Medium, open your eyes. This is the Samuel you see in your vision.' },
   nicodemus: { ref: 'John 3:1-2', say: 'A Pharisee named Nicodemus comes to Jesus by night. “Rabbi, we know that God sent you to teach us, or you could not do these signs.” In his heart he half believes, but as a Pharisee he dares not be seen by day. So tonight he slips out alone once more, to find the teacher he longs for.', ask: 'Nicodemus, open your eyes. Choose the player you want to visit.' },
   caiaphas: { ref: 'Matthew 26:65-66', say: 'The high priest tears his robes. “Why do we still need witnesses?” he says. “You have heard it yourselves. What is your verdict?” They answer, “He deserves to die.”', ask: 'Caiaphas, open your eyes. Choose the player you accuse.' }, // new: the Word file has nothing for Caiaphas
+  rise: { ref: 'Matthew 28:5-6', say: '“Do not be afraid,” the angel tells the women. “I know you are looking for Jesus, who was crucified. He is not here. He has risen, just as he said.”', ask: '' }, // new: the morning on which Jesus rises
   samson: { ref: 'Judges 16:28-30', say: 'Samson feels for the two pillars that hold up the temple. “Lord, give me strength just once more,” he prays, and he pushes with all his might.', ask: 'Samson, the pillars are falling. Who will you take with you?' }, // new as well
   judas: { ref: 'Matthew 26:47-48', say: 'While Jesus is still speaking, Judas arrives with a crowd carrying swords and clubs, sent by the chief priests and the elders. “Whoever I kiss, that is him,” he says. “You can take him.”', ask: 'Judas, open your eyes. Choose the player you want to kiss.' },
 };

@@ -1,0 +1,194 @@
+/* Believers vs Priests: the one room. Who is inside, who has the key, the clock, the chat, and which phone gets which message.
+ * It knows nothing about Cloudflare. worker.js (online) and ../local.js (on your own computer) hand it an "io":
+ *   now() ms · rnd(n) whole number below n · token() long random text · conns() all open connections · send(c, text) · drop(c) · seen(c) last sign of life
+ *   save(text) the whole state · line(id, text) one chat line · lines() all of them · clear() forget the chat · wipe() forget everything · wake(ms) call tick() then
+ * A connection c has c.me (the member it belongs to, or null), c.ok (it has said hello), c.ip, and c.keep(), which stores these three. */
+import roles from '../../assets/roles.js';
+import { TIMES, LEAST, MOST, DECK, MAX, adapt, wrong, suggest, total, deal, act, over, stop, awake, list } from './rules.js';
+import { view, ending } from './views.js';
+
+const SEC = 1000, OLDEST = 1, CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0, O, 1, I, L
+export const ROOM = { away: 600 * SEC, empty: 1800 * SEC, roll: 20 * SEC, key: 20 * SEC, again: 60 * SEC, sign: 60 * SEC, near: 120 * SEC, silent: 60 * SEC };
+const clean = (s, max) => [...(typeof s === 'string' ? s : '').normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
+const alike = s => s.normalize('NFKD').toLowerCase().replace(/[\p{Mn}\p{Cf}\s\p{P}\u115f\u1160\u2800\u3164\uffa0]/gu, ''); // Ben, ben and B.e.n are the same name
+const TAKEN = new Set(['you', 'nobody', 'saul', 'medium', ...Object.values(roles.ROLES).map(r => alike(r.name))]);
+const fresh = () => ({ v: 1, list: [], key: null, mix: null, minutes: 5, roll: null, want: null, asked: 0, game: null, done: null, lines: 0, whispers: 0, empty: 0 });
+
+export class Room {
+  constructor(io, saved) { this.io = io; this.S = saved && saved.v === 1 ? saved : fresh(); this.tries = new Map(); }
+
+  /* ---------- small questions ---------- */
+  of(c) { return (c.me && this.S.list.find(m => m.id === c.me)) || null; }
+  on(id) { return this.io.conns().some(c => c.me === id); }
+  seat(m) { return m && this.S.game ? this.S.game.ids.indexOf(m.id) : -1; }
+  near() { const now = this.io.now(); return this.S.game.ids.filter(id => { const m = this.S.list.find(x => x.id === id); return m && (this.on(id) || now - m.off < ROOM.near); }); } // had a connection during the last 2 minutes
+
+  /* ---------- what a phone sees ---------- */
+  see(c) {
+    const S = this.S, g = S.game, m = this.of(c), i = this.seat(m), now = this.io.now(), playing = g ? { day: g.round, awake: awake(g).length, of: g.seats.length } : null;
+    const box = !m || i >= 0 ? {} : this.box(m);
+    if (i >= 0) {
+      const day = g.step === 'talk' || g.step === 'vote', lost = !day ? [] : g.ids.map((id, k) => k).filter(k => { const x = S.list.find(y => y.id === g.ids[k]); return x && !this.on(x.id) && now - Math.max(x.off, g.day || 0) >= ROOM.sign; });
+      const [s, d] = view(g, i, { code: g.codes[i], stop: g.stop.length ? [g.stop.length, g.seats.length] : null, stopping: g.stop.includes(i), lost });
+      return { s, d, n: g.n, ends: g.ends, len: g.len * SEC };
+    }
+    if (m && m.fin != null && S.done) return { s: 'end', d: { ...ending(S.done, m.fin), ...box }, n: 0 };
+    if (!m || g) return { s: 'enter', d: { inside: S.list.length, full: !m && S.list.length >= MOST, playing, member: !!m, ...box }, n: 0 };
+    const n = S.list.length, counts = adapt(S.mix, Math.max(LEAST, n));
+    return { s: 'room', d: { players: S.list.map(x => ({ name: x.name, look: x.look, ...(this.on(x.id) ? {} : { out: true }), ...(x.id === S.key ? { tag: 'key' } : {}) })), me: S.list.indexOf(m), host: S.list.findIndex(x => x.id === S.key), counts: S.mix && S.fits === false ? S.mix : counts, wrong: this.wrong(), own: !!S.mix, minutes: S.minutes, calling: !!S.roll, ...box }, n: 0 };
+  }
+  wrong() { const S = this.S, n = Math.max(LEAST, S.list.length); return S.fits === false ? wrong(S.mix, n) : ''; }
+  box(m) {
+    const S = this.S, r = S.roll, name = id => (S.list.find(x => x.id === id) || {}).name;
+    if (r && !r.yes.includes(m.id)) return { box: 'here' };
+    if (r && r.ask && m.id === S.key) return { box: 'missing', boxData: { names: list(S.list.filter(x => !r.yes.includes(x.id)).map(x => x.name)) } };
+    if (S.want && m.id === S.key) return { box: 'asked', boxData: { name: name(S.want.id) } };
+    return {};
+  }
+
+  /* ---------- everything that happens goes through here ---------- */
+  run(fn) {
+    const io = this.io, was = new Map(io.conns().filter(c => c.ok).map(c => [c, c.last])); // what each phone has got last; unknown after a sleep of the server, then it simply gets it again
+    this.due(); if (fn) fn(); this.tidy(); io.save(JSON.stringify(this.S)); // saved before anybody is told
+    for (const c of io.conns()) { if (!c.ok) continue; const v = JSON.stringify(this.see(c)); if (v !== was.get(c)) io.send(c, `{"t":"view","now":${io.now()},${v.slice(1)}`); c.last = v; }
+    io.wake(this.next());
+  }
+  tick() { this.run(); }
+
+  due() {
+    const S = this.S, now = this.io.now();
+    for (const c of this.io.conns()) if (now - this.io.seen(c) > ROOM.silent) { this.io.drop(c); this.gone(c); }
+    for (const m of S.list) if (!m.off && !this.on(m.id)) m.off = now; // a restart of the server cuts all connections without a word
+    if (S.list.length && !S.empty && !this.io.conns().some(c => c.me)) S.empty = now;
+    this.stand();
+    if (S.want && now >= S.want.ends) { if (S.list.some(m => m.id === S.want.id)) S.key = S.want.id; S.want = null; }
+    if (S.roll && now >= S.roll.ends) this.rollOver();
+    while (S.game && S.game.ends && now >= S.game.ends) this.step(() => over(S.game));
+    for (const m of [...S.list]) if (!S.game && m.off && now - m.off >= ROOM.away) this.leave(m);
+    if (S.empty && now - S.empty >= ROOM.empty) { this.S = fresh(); this.io.wipe(); }
+  }
+  next() {
+    const S = this.S, t = [], g = S.game, now = this.io.now();
+    for (const c of this.io.conns()) if (c.me) t.push(this.io.seen(c) + ROOM.silent + SEC); // a phone can fall silent without a word
+    if (S.want) t.push(S.want.ends); if (S.roll) t.push(S.roll.ends); if (S.empty) t.push(S.empty + ROOM.empty); else if (S.list.length) t.push((Math.floor(now / ROOM.empty) + 2) * ROOM.empty); // looks again some time later, in case a restart has cut everybody
+    if (g) { if (g.ends) t.push(g.ends); if (g.step === 'talk' || g.step === 'vote') for (const m of S.list) if (m.off && g.ids.includes(m.id)) { const at = Math.max(m.off, g.day || 0) + ROOM.sign; if (at > now) t.push(at); } } else for (const m of S.list) if (m.off) t.push(m.off + ROOM.away);
+    return t.length ? Math.max(now + 50, Math.min(...t)) : null;
+  }
+  tidy() { // the key always has an owner, and a changed mix follows the number of people
+    const S = this.S; if (!S.list.some(m => m.id === S.key)) S.key = S.list.length ? S.list[0].id : null;
+    if (S.want && (!S.list.some(m => m.id === S.want.id) || S.want.id === S.key)) S.want = null;
+    const n = Math.max(LEAST, S.list.length);
+    if (S.mix && S.n !== n) { S.mix = { ...S.mix, believer: Math.max(0, (S.mix.believer || 0) + n - total(S.mix)) }; if (wrong(S.mix, n)) S.mix = null; }
+    S.n = n; S.fits = !S.mix || !wrong(S.mix, n);
+  }
+
+  /* ---------- one step of the game ---------- */
+  step(fn) {
+    const S = this.S, g = S.game, n = g.n, last = g.last, now = this.io.now(), ok = fn();
+    if (g.n !== n) { g.ends = g.len ? now + g.len * SEC : null; if (g.step === 'night') { g.stop = []; S.whispers = 0; } if (g.step === 'talk') g.day = now; }
+    else if (g.last && !last) g.ends = Math.min(g.ends, now + TIMES.last * SEC);
+    for (const t of g.told.splice(0)) this.line(t);
+    if (g.step === 'end') { S.done = g; S.game = null; g.ids.forEach((id, k) => { const m = S.list.find(x => x.id === id); if (m) m.fin = k; }); }
+    return ok;
+  }
+  line(o) { const S = this.S, l = { i: S.lines++, ...o }; this.io.line('t' + String(l.i).padStart(6, '0'), JSON.stringify(l)); this.pass({ t: 'chat', lines: [l] }, () => true); }
+  whisper(o) { const S = this.S, l = { i: S.whispers++, r: S.game.round, ...o }; this.io.line('w' + String(l.r).padStart(3, '0') + String(l.i).padStart(5, '0'), JSON.stringify(l)); this.pass({ t: 'whisper', lines: [l] }, k => S.game.night.pack.includes(k)); }
+  pass(o, may) { const g = this.S.game, text = JSON.stringify(o); for (const c of this.io.conns()) { const k = c.ok ? this.seat(this.of(c)) : -1; if (g && k >= 0 && may(k)) this.io.send(c, text); } }
+
+  /* ---------- coming and going ---------- */
+  bind(c, m) { // the newest page plays; an older one on the same seat is told so
+    for (const o of this.io.conns()) if (o !== c && o.me === m.id) { this.io.send(o, '{"t":"moved"}'); o.me = null; o.ok = false; o.keep(); this.io.drop(o); }
+    c.me = m.id; c.keep(); m.off = 0; const S = this.S, g = S.game, i = this.seat(m), now = this.io.now();
+    if (g && i >= 0 && g.left != null) { g.ends = now + g.left; g.left = null; }
+    if (i < 0 && m.fin == null) return;
+    const all = this.io.lines().map(x => JSON.parse(x)), talk = all.filter(l => l.r === undefined), typed = talk.filter(l => !l.note).slice(-300), first = typed.length ? typed[0].i : 0;
+    this.io.send(c, JSON.stringify({ t: 'chat', all: true, lines: talk.filter(l => l.note || l.i >= first) }));
+    if (g && i >= 0 && g.step === 'night' && g.night.pack.includes(i)) this.io.send(c, JSON.stringify({ t: 'whisper', all: true, lines: all.filter(l => l.r === g.round) }));
+  }
+  gone(c) {
+    const S = this.S, m = this.of(c), now = this.io.now(); c.me = null; c.ok = false; c.keep();
+    if (m && !this.on(m.id)) { m.off = now; this.stand(); }
+    if (!this.io.conns().some(x => x.me)) S.empty = S.empty || now;
+  }
+  stand() { const g = this.S.game; if (g && g.ends && !g.ids.some(id => this.on(id))) { g.left = Math.max(1, g.ends - this.io.now()); g.ends = null; } } // nobody is there: the clock stands still
+  leave(m) { const S = this.S; S.list = S.list.filter(x => x !== m); if (S.roll) { S.roll.yes = S.roll.yes.filter(id => id !== m.id); this.rollDone(); } }
+  closed(c) { this.run(() => this.gone(c)); }
+  out(c) { this.io.drop(c); this.closed(c); }
+
+  /* ---------- the start ---------- */
+  rollDone() { const S = this.S, r = S.roll, all = S.list.every(m => r.yes.includes(m.id)); if (all) return r.yes.length >= LEAST ? this.deal() : undefined; if (!r.ask && r.yes.length >= LEAST && S.list.every(m => r.yes.includes(m.id) || !this.on(m.id))) { r.ask = true; r.ends = this.io.now() + ROOM.roll; } }
+  rollOver() { const S = this.S, r = S.roll; if (!r.ask && r.yes.length >= LEAST) { r.ask = true; r.ends = this.io.now() + ROOM.roll; } else S.roll = null; }
+  deal() {
+    const S = this.S, io = this.io, who = S.list.filter(m => S.roll.yes.includes(m.id)), code = () => Array.from({ length: 6 }, () => CHARS[io.rnd(CHARS.length)]).join(''), codes = new Set();
+    while (codes.size < who.length) codes.add(code());
+    S.roll = null; S.done = null; S.lines = 0; S.whispers = 0; io.clear(); for (const m of S.list) m.fin = null;
+    S.game = { ...deal(who, adapt(S.mix, who.length), io.rnd, S.minutes), ids: who.map(m => m.id), codes: [...codes], stop: [], left: null, day: 0 };
+    S.game.ends = io.now() + S.game.len * SEC;
+    for (const c of io.conns()) if (c.ok && this.seat(this.of(c)) >= 0) io.send(c, '{"t":"chat","all":true,"lines":[]}');
+  }
+
+  /* ---------- messages from a phone ---------- */
+  message(c, text) {
+    const now = this.io.now(); if (typeof text !== 'string' || text.length > 2048) return this.out(c);
+    c.times = (c.times || []).filter(t => now - t < 10 * SEC); c.times.push(now); if (c.times.length > 60) return this.out(c);
+    let m; try { m = JSON.parse(text); } catch { return; } if (!m || typeof m !== 'object' || (!c.ok && m.t !== 'hello')) return;
+    this.run(() => { const no = this.handle(c, m, now); if (no) this.io.send(c, JSON.stringify({ t: 'no', why: no })); });
+  }
+  handle(c, m, now) {
+    const S = this.S, io = this.io, me = this.of(c), g = S.game, i = this.seat(me), key = me && S.key === me.id;
+    switch (m.t) {
+      case 'hello': {
+        if (c.ok) return; if (typeof m.v !== 'number' || !(m.v >= OLDEST)) { io.send(c, '{"t":"old"}'); return; }
+        c.ok = true; c.me = null; c.last = undefined; S.empty = 0; c.keep(); const x = typeof m.token === 'string' && S.list.find(y => y.token === m.token); if (x) this.bind(c, x); return;
+      }
+      case 'enter': {
+        const name = clean(m.name, 12), look = Number.isInteger(m.look) && m.look >= 0 && m.look < 99 ? m.look : 0, k = alike(name);
+        if (g && !me) return 'playing'; if (i >= 0) return;
+        if (!k) return 'empty'; if (TAKEN.has(k)) return 'role'; if (S.list.some(x => x !== me && alike(x.name) === k)) return 'taken';
+        if (me) { me.name = name; me.look = look; me.fin = null; return; }
+        if (S.list.length >= MOST) return 'full';
+        const x = { id: io.token().slice(0, 12), token: io.token(), name, look, off: 0, fin: null }; S.list.push(x); S.empty = 0; c.me = x.id; c.keep(); io.send(c, JSON.stringify({ t: 'you', token: x.token })); return;
+      }
+      case 'back': { // the seat code, on another phone
+        const old = (this.tries.get(c.ip) || []).filter(t => now - t < 60 * SEC); if (old.length >= 5) return 'many';
+        const code = clean(m.code, 12).toUpperCase().replace(/[^A-Z0-9]/g, ''), k = g ? g.codes.indexOf(code) : -1, x = k >= 0 && S.list.find(y => y.id === g.ids[k]);
+        if (!x) { this.tries.set(c.ip, [...old, now]); return 'code'; }
+        io.send(c, JSON.stringify({ t: 'you', token: x.token })); this.bind(c, x); return;
+      }
+      case 'mix': {
+        if (!key || g || S.roll || !m.counts || typeof m.counts !== 'object') return; const d = {};
+        for (const r of DECK) { const n = m.counts[r]; if (Number.isInteger(n) && n > 0) d[r] = Math.min(n, MAX[r] || 1); }
+        S.mix = d; S.n = Math.max(LEAST, S.list.length); return;
+      }
+      case 'suggest': if (key && !g && !S.roll) S.mix = null; return;
+      case 'minutes': if (key && !g && Number.isInteger(m.minutes)) S.minutes = Math.min(10, Math.max(1, m.minutes)); return;
+      case 'say': {
+        if (i < 0 || m.n !== g.n) return; const words = clean(m.text, 240); if (!words) return; const talk = g.step === 'talk' && g.seats[i].up;
+        if (!talk && !(g.step === 'night' && g.night.pack.includes(i))) return;
+        c.said = (c.said || []).filter(t => now - t < 60 * SEC); if (c.said.length >= 20 || c.said.filter(t => now - t < 5 * SEC).length >= 5) return 'fast'; c.said.push(now);
+        const o = { who: i, text: words }; if (talk) this.line(o); else this.whisper(o); return;
+      }
+      case 'pick': if (i >= 0 && m.n === g.n) this.step(() => act(g, i, { do: 'pick', seat: m.seat })); return;
+      case 'do': return this.press(c, m, me, i, key, now);
+    }
+  }
+  press(c, m, me, i, key, now) {
+    const S = this.S, g = S.game; if (!me) return;
+    if (i >= 0) {
+      if (m.do === 'stop') { g.stop = g.stop.includes(i) ? g.stop.filter(k => k !== i) : [...g.stop, i]; if (g.stop.includes(i) && g.stop.length * 2 > this.near().length) this.step(() => stop(g)); return; }
+      if (m.n === g.n) this.step(() => act(g, i, { do: m.do, seat: m.seat })); return;
+    }
+    switch (m.do) {
+      case 'replay': me.fin = null; return;
+      case 'start': if (!key || g || S.roll || S.list.length < LEAST || this.wrong()) return; S.want = null; S.roll = { yes: [me.id], ask: false, ends: now + ROOM.roll }; return this.rollDone();
+      case 'here': if (!S.roll || S.roll.yes.includes(me.id)) return; S.roll.yes.push(me.id); return this.rollDone();
+      case 'without': if (key && S.roll && S.roll.ask && S.roll.yes.length >= LEAST) this.deal(); return;
+      case 'wait': if (key && S.roll && S.roll.ask) { S.roll.ask = false; S.roll.ends = now + ROOM.roll; } return;
+      case 'ask': if (key || g || S.roll || S.want || now - S.asked < ROOM.again) return S.want || key ? undefined : 'asked'; S.asked = now; S.want = { id: me.id, ends: now + ROOM.key }; return;
+      case 'hold': if (key) S.want = null; return;
+      case 'gone': if (key && S.want) { S.key = S.want.id; S.want = null; } return;
+      case 'give': { const x = Number.isInteger(m.seat) ? S.list[m.seat] : null; if (key && !g && x && x !== me && this.on(x.id)) { S.key = x.id; S.want = null; } return; }
+    }
+  }
+}
+export { suggest };
