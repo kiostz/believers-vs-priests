@@ -43,7 +43,7 @@ export class TheRoom extends DurableObject {
     this.room = new Room(io, state);
   }
   async fetch(req) {
-    if (this.ctx.getWebSockets().filter(ws => !(ws.deserializeAttachment() || {}).me).length >= 40) return new Response('Too many at the door', { status: 503 });
+    if (this.ctx.getWebSockets().filter(ws => ws.readyState === 1 && !(ws.deserializeAttachment() || {}).me).length >= 40) return new Response('Too many at the door', { status: 503 });
     const { 0: phone, 1: ws } = new WebSocketPair(); this.ctx.acceptWebSocket(ws);
     const c = this.conn(ws); c.ip = req.headers.get('CF-Connecting-IP') || ''; c.at = Date.now(); c.keep();
     return new Response(null, { status: 101, webSocket: phone });
