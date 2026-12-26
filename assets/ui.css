@@ -1,0 +1,150 @@
+/* Believers vs Priests: the look of the game.
+ * Frames, wall and icons are drawn by art.js and arrive here as CSS variables (see UI.init in ui.js).
+ * One art pixel is 2 screen pixels in the game, 3 on role cards and the title.                       */
+:root {
+  --ink: #0b0a18; --night: #14132c; --panel: #171632; --line: #3a3a6e;
+  --cream: #f6e9c8; --soft: #b9b5da; --gold: #f2c044; --blue: #9cc8ee; --red: #f5a48e; --grey: #cfc4e6;
+  --text: "Lampstand Text", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --title: "Lampstand Title", "Noto Serif SC", "Songti SC", SimSun, serif;
+}
+.plain { --text: system-ui, "Segoe UI", Roboto, "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif; }
+* { box-sizing: border-box; }
+.game, .game button, .game input { font: 16px/22px var(--text); letter-spacing: 0; }
+.game { color: var(--cream); }
+.game canvas { image-rendering: pixelated; display: block; }
+.game h1, .game h2, .game h3, .game .t { font-family: var(--title); font-weight: 400; margin: 0; }
+.game p { margin: 0; }
+.game.large, .game.large button, .game.large input { font-size: 20px; line-height: 26px; } .large .bar .t small { font-size: 18px; line-height: 22px; } .large .win-name { font-size: 18px; }
+.t16 { font-size: 16px; line-height: 26px; } .t24 { font-size: 24px; line-height: 36px; } .t32 { font-size: 32px; line-height: 46px; }
+.soft { color: var(--soft); } .is-blue { color: var(--blue); } .is-red { color: var(--red); } .is-grey { color: var(--grey); } .is-gold { color: var(--gold); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ico { display: inline-block; width: 22px; height: 22px; background: center / 22px 22px no-repeat; image-rendering: pixelated; vertical-align: middle; flex: none; }
+.ico.x3 { width: 33px; height: 33px; background-size: 33px 33px; } .ico.x6 { width: 66px; height: 66px; background-size: 66px 66px; }
+
+/* ---------- panels, buttons, fields ---------- */
+.panel, .scroll, .btn, .field { border: 16px solid transparent; border-image-slice: 8 fill; border-image-width: 16px; border-image-repeat: stretch; image-rendering: pixelated; }
+.panel { border-image-source: var(--f-panel); padding: 0 2px; }
+.scroll { border-image-source: var(--f-scroll); color: #3a2114; }
+.scroll .ref { color: #7a4a1c; }
+.btn { border-image-source: var(--f-stone); border-width: 12px 14px 14px; color: var(--cream); background: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 4px; text-align: center; }
+.btn:hover { filter: brightness(1.1); }
+.btn:active { transform: translateY(2px); filter: brightness(.94); }
+.btn.gold { border-image-source: var(--f-gold); color: #2a1210; }
+.btn.gold .ico { filter: brightness(0) opacity(.86); }
+.btn.red { border-image-source: var(--f-red); color: #fff3e4; }
+.btn.blue { border-image-source: var(--f-blue); color: #f4f8ff; }
+.btn:disabled { border-image-source: var(--f-off); color: #aaa6c2; cursor: default; filter: none; transform: none; }
+.btn.wide { width: 100%; }
+.btn.square { min-width: 48px; border-width: 12px 10px 14px; padding: 0; }
+.game :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.field { border-image-source: var(--f-field); border-width: 10px 12px; min-height: 48px; width: 100%; color: var(--cream); background: none; }
+.field::placeholder { color: #9a96be; opacity: 1; }
+
+/* ---------- role card ---------- */
+.card { width: 336px; border: 12px solid transparent; border-image: var(--f-card-blue) 6 fill / 12px / 0 stretch; image-rendering: pixelated; display: flex; flex-direction: column; background: none; color: var(--cream); text-align: left; }
+.card.red { border-image-source: var(--f-card-red); } .card.grey, .card.back { border-image-source: var(--f-card-grey); } .card.split { border-image-source: var(--f-card-split); }
+.card-camp { font-family: var(--title); font-size: 16px; line-height: 22px; padding: 7px 12px 8px; background: #132a52; border-bottom: 3px solid #a37a2a; }
+.card.red .card-camp { background: #4a0f1e; } .card.grey .card-camp { background: #262433; } .card.split .card-camp { background: linear-gradient(90deg, #4a0f1e 50%, #132a52 50%); }
+.card > canvas { width: 312px; height: 240px; }
+.card-body { padding: 8px 12px 10px; display: flex; flex-direction: column; flex: 1; background: #0f0d1c; }
+.card h3 { font-size: 24px; line-height: 36px; }
+.card .card-kind { color: var(--blue); padding-bottom: 7px; border-bottom: 2px solid #57431f; margin-bottom: 8px; }
+.card.red .card-kind, .card.red dt { color: var(--red); } .card.grey .card-kind, .card.grey dt { color: var(--grey); } .card.split .card-kind, .card.split dt { color: #f0bdd0; }
+.card .notes { background: #2a2034; margin: 0 -4px 10px; padding: 6px 8px 8px; } .card .notes b { color: var(--gold); font-weight: 400; display: block; }
+.card dl { margin: 0; flex: 1; } .card dt { color: var(--blue); } .card dd { margin: 0 0 9px; }
+.card-wins { border-top: 2px solid #a37a2a; padding-top: 7px; } .card-wins b { color: var(--gold); font-weight: 400; display: block; }
+.card.back { position: relative; } .card.back > canvas { height: 570px; }
+.card.back .logo { position: absolute; left: 0; right: 0; bottom: 34px; font-size: 24px; text-align: center; } .card.back .logo .a { font-size: 16px; margin: 8px 0 14px; }
+
+/* ---------- the wall of windows ----------
+ * full: 4 windows a row; dense: 5 faces a row, for more than 16 players, with shorter rows above 25 (many); strip: two rows that slide sideways; big: computer */
+.wall { background: var(--w-day) 0 0 / 192px 96px; image-rendering: pixelated; display: grid; }
+[data-time=night] .wall { background-image: var(--w-night); } [data-time=dusk] .wall { background-image: var(--w-dusk); } [data-time=dawn] .wall { background-image: var(--w-dawn); } [data-time=late] .wall { background-image: var(--w-late); }
+.wall.full { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 10px 6px 8px; gap: 4px 0; }
+.wall.dense { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px 0 4px; } .wall.dense.many { padding: 4px 0 0; }
+.wall.strip { grid-template-columns: repeat(var(--half, 6), minmax(66px, 1fr)); padding: 8px 0 4px; gap: 2px 0; overflow-x: auto; scrollbar-width: none; flex: none; }
+.wall.big { grid-template-columns: repeat(auto-fit, minmax(max(124px, 100% / 6.01), 1fr)); padding: 8px 10px; } /* at most 6 in a row, fewer in a narrow window */
+.wall.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } .three .win-name { padding: 0 1px; line-height: 20px; }
+.wall.big.many { grid-template-columns: repeat(auto-fit, minmax(max(82px, 100% / 9.01), 1fr)); gap: 6px 0; }
+.wall.solo { grid-template-columns: auto; justify-content: center; align-content: center; gap: 0 12px; grid-auto-flow: column; }
+.win { position: relative; border: 0; background: none; padding: 0; color: var(--cream); width: 100%; min-width: 0; text-align: center; cursor: default; }
+button.win { cursor: pointer; }
+.win canvas { width: 80px; height: 88px; margin: 0 auto; }
+.dense .win canvas, .strip .win canvas { width: 56px; height: 56px; }
+.big:not(.many) .win canvas { width: 120px; height: 132px; }
+.solo .win { width: 160px; } .solo .win canvas { width: 160px; height: 176px; } .solo.one .win { width: 200px; } .solo.one .win canvas { width: 200px; height: 220px; }
+.dense.many .win canvas { height: 48px; object-fit: cover; object-position: 50% 100%; } .dense.many .win-name { margin-top: -6px; position: relative; }
+.win-name { display: block; line-height: 24px; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 2px 2px 0 #120c1a, -2px 0 0 #120c1a, 2px 0 0 #120c1a, 0 -2px 0 #120c1a, 0 2px 0 #120c1a; }
+.win.out .win-name { color: #a9aed8; }
+.win.speaking .win-name { color: var(--gold); }
+.win.picked::before { content: ""; position: absolute; left: calc(50% - 40px); top: -4px; width: 80px; height: 94px; background: var(--pick) center / 80px 94px no-repeat; image-rendering: pixelated; pointer-events: none; }
+.dense .win.picked::before { left: calc(50% - 32px); top: -4px; width: 64px; height: 64px; background: var(--pick-s) center / 64px 64px no-repeat; }
+button.win:disabled:not(.out) { opacity: .45; } button.win.out:not(:disabled) .win-name { color: var(--cream); } button.win.out.locked { opacity: .45; }
+button.win:not(:disabled):hover canvas { filter: brightness(1.14); }
+.win .tag { position: absolute; left: calc(50% + 14px); top: 2px; display: flex; gap: 2px; } .dense .win .tag { top: -2px; }
+.win .stones { position: absolute; left: calc(50% - 44px); top: -4px; display: flex; align-items: center; } .dense .win .stones { left: 0; top: 0; }
+.win .stones .ico { filter: drop-shadow(0 2px 0 #120c1a); }
+.win .stones b { font: 16px/22px var(--title); margin-left: -1px; text-shadow: 2px 2px 0 #120c1a, -2px 0 0 #120c1a, 2px 0 0 #120c1a, 0 -2px 0 #120c1a, 0 2px 0 #120c1a; }
+@media (prefers-reduced-motion: no-preference) { .stones .drop { animation: drop .24s steps(4) both; } @keyframes drop { from { transform: translateY(-46px); opacity: 0; } 40% { opacity: 1; } } }
+
+/* ---------- screens ---------- */
+.screen { position: relative; background: var(--night); display: flex; flex-direction: column; height: 100%; overflow: hidden auto; scrollbar-width: none; } /* scrolls only when a phone is very short or held sideways */
+.screen > * { flex: none; }
+.screen:not(.two) { container: screen / size; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #0e0d20; border-bottom: 2px solid var(--line); min-height: 62px; }
+.bar .t { flex: 1; font-size: 16px; line-height: 26px; } .bar .t small { display: block; font: 16px/20px var(--text); color: var(--soft); }
+.bar .count { display: flex; align-items: center; gap: 6px; }
+.bar .btn { min-height: 44px; min-width: 44px; margin-right: -4px; }
+.panel h3, .center { text-wrap: balance; } .panel h3 { overflow-wrap: anywhere; }
+.peek { position: absolute; inset: 0; z-index: 2; background: rgb(8 8 24 / .92); padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; } .peek > .scrolls { flex: 0 1 auto; width: 100%; } .peek > .btn { flex: none; width: 336px; max-width: 100%; }
+.peek .cast { flex: none; width: 336px; max-width: 100%; gap: 4px; justify-content: center; } .peek .cast button { width: 44px; height: 44px; padding: 0; border: 2px solid transparent; background: none; cursor: pointer; } .peek .cast button[aria-pressed=true] { border-color: var(--gold); }
+.peek > p { width: 336px; max-width: 100%; }
+.peek.box { background: rgb(8 8 24 / .74); overflow-y: auto; } .peek.box > :first-child { margin-top: auto; } .peek.box > :last-child { margin-bottom: auto; } .peek.under { top: 62px; } /* leaves the clock in sight */ .peek.box > * { width: 336px; max-width: 100%; }
+.bar canvas { width: 36px; height: 52px; margin: -4px 0; }
+.ask { padding: 9px 12px; background: #221a2c; border-bottom: 2px solid #6a4a24; }
+.screen > .fill, .fill { flex: 1 1 0; min-height: 0; } .stack { display: flex; flex-direction: column; gap: 10px; } .row { display: flex; align-items: center; gap: 8px; } .grow { flex: 1; min-width: 0; } .end { justify-content: flex-end; }
+.scrolls { overflow: hidden auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent; } .screen > .scrolls { flex: 0 1 auto; } .screen > .scrolls.fill { flex: 1 1 0; } .screen > .wall.fill { flex: 1 0 auto; } .screen > .chat.fill { min-height: 104px; }
+.screen > .sky { flex: 0 1 auto; min-height: 0; overflow: hidden; position: relative; display: flex; flex-direction: column; justify-content: flex-end; } .sky > canvas { flex: none; } .screen > .sky.titled { min-height: 124px; } .screen > .sky.fill { flex: 1 1 0; min-height: 230px; container-type: size; }
+.sky .cover > :not(.logo) { text-shadow: 0 2px 0 #120c1a, 2px 0 0 #120c1a, -2px 0 0 #120c1a, 0 -2px 0 #120c1a; }
+@container screen (max-height: 640px) { .wall.solo:not(.fill) { padding: 8px 0 4px !important; } .solo:not(.fill) .win, .solo:not(.fill) .win canvas { width: 120px; height: 132px; } .screen > .chat.fill { min-height: 100px; } }
+/* on a short phone the picture on a card is lower, so there is room to read */
+.peek, .screen > .scrolls.fill { container-type: size; } @container (max-height: 640px) { .card > canvas { height: 150px; object-fit: cover; object-position: 50% 72%; } }
+.card.noted > canvas { height: 150px; object-fit: cover; object-position: 50% 72%; } /* your notes matter more than the picture */ @container (max-height: 640px) { .card.noted > canvas, .peek .card > canvas { display: none; } }
+.screen .card, .peek .card { margin: 0 auto; } .screen .card-wins, .peek .card-wins { position: sticky; bottom: 0; background: #0f0d1c; padding-bottom: 6px; margin-bottom: -6px; } /* how you win stays in sight, however long the card is */
+.dock { padding: 10px; } .screen > .dock.fill { flex: 1 0 auto; } .center { text-align: center; }
+.abs-b { position: absolute; left: 10px; right: 10px; bottom: 10px; }
+.dock.solid { background: #0e0d20; border-top: 2px solid var(--line); }
+.cover { position: absolute; inset: 0; overflow: hidden; } .cover canvas { width: 100%; }
+.logo { font-family: var(--title); line-height: 1; }
+.enter .logo { font-size: 40px; } .enter .logo .a { font-size: 24px; margin: 12px 0 24px; }
+@container (max-height: 360px) { .enter .logo { font-size: 32px; } .enter .logo .a { font-size: 16px; margin: 6px 0 14px; } } /* a short phone */
+.logo span { display: block; } .logo .b { color: #dcebff; text-shadow: 0 .125em 0 #2c5794, 0 .25em 0 #0a1026; } .logo .p { color: #ffdccb; text-shadow: 0 .125em 0 #8e1c2c, 0 .25em 0 #1c0610; } .logo .a { color: var(--gold); text-shadow: 0 .125em 0 #8a5016, 0 .25em 0 #1a0e08; }
+
+/* ---------- talk ---------- */
+.floor { display: flex; align-items: center; gap: 10px; padding: 7px 12px; background: #221a2c; border-block: 2px solid #6a4a24; }
+.wave { display: flex; align-items: center; gap: 2px; height: 22px; } .wave i { width: 4px; background: var(--gold); height: 6px; transform-origin: 50% 50%; }
+.wave.tall { height: 48px; gap: 4px; justify-content: center; } .wave.tall i { width: 6px; height: 12px; }
+@media (prefers-reduced-motion: no-preference) { .wave i { animation: wave .8s steps(4) infinite alternate; } .wave i:nth-child(2n) { animation-delay: -.3s; } .wave i:nth-child(3n) { animation-delay: -.55s; } .wave i:nth-child(5n) { animation-delay: -.7s; } .wave.muted i { animation: none; } }
+@keyframes wave { to { transform: scaleY(3.4); } } /* stretching costs a phone far less than changing the height */
+.wave.muted i { background: #6a6690; height: 4px; }
+.chat { display: flex; flex-direction: column; gap: 10px; padding: 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.msg { display: grid; grid-template-columns: 56px 1fr; gap: 0 10px; align-items: start; overflow-wrap: anywhere; } .msg canvas { width: 56px; height: 56px; }
+.msg b { font-weight: 400; color: var(--gold); display: block; } .msg.me b { color: var(--blue); }
+.how { text-align: left; display: flex; flex-direction: column; gap: 8px; }
+.note { text-align: center; color: var(--soft); } .note .ico { margin-right: 8px; }
+.compose { display: flex; gap: 6px; padding: 8px; background: #0e0d20; border-top: 2px solid var(--line); }
+.compose .btn { flex: none; }
+
+/* ---------- roles in the room ---------- */
+.cast { display: flex; flex-wrap: wrap; gap: 6px 2px; } .cast > span { position: relative; width: 42px; height: 40px; } .cast > span.more { width: 60px; } .cast canvas { width: 40px; height: 40px; }
+.cast b { position: absolute; right: 2px; bottom: 0; font: 16px/22px var(--title); color: var(--gold); text-shadow: 2px 2px 0 #120c1a, -2px 0 0 #120c1a, 2px 0 0 #120c1a, 0 -2px 0 #120c1a, 0 2px 0 #120c1a; }
+.rolerow { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 8px 0 12px; border-bottom: 2px solid #22214a; } .rolerow canvas { width: 40px; height: 40px; }
+.rolerow .n { width: 26px; text-align: center; } .rolerow button { min-width: 44px; height: 44px; border: 0; background: none; color: var(--gold); cursor: pointer; display: grid; place-items: center; padding: 0; }
+.rolerow .open { display: flex; align-items: center; gap: 10px; color: inherit; } .rolerow .is-blue { color: var(--blue); } .rolerow .is-red { color: var(--red); } .rolerow .is-grey { color: var(--grey); }
+.rolerow .t { font-size: 16px; line-height: 22px; } .rolerow.off .t { color: #8f8bb4; } .rolerow.off canvas { filter: brightness(.45) saturate(.5); }
+.mission { display: flex; gap: 8px; align-items: flex-start; }
+
+/* ---------- on a computer: the wall on the left, the chat on the right ---------- */
+.screen.two { display: grid; grid-template-columns: minmax(0, 1fr) 400px; }
+.two .left { display: flex; flex-direction: column; min-width: 0; overflow: hidden; } .two .left > canvas { flex: none; } .two .left .wall { flex: 1; align-content: center; } .two .floor { padding: 12px 16px; }
+.two .right { display: flex; flex-direction: column; min-height: 0; border-left: 2px solid var(--line); background: #100f24; } .two .right .chat { flex: 1; min-height: 0; }

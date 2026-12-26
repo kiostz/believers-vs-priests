@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Believers vs Priests mockup</title>
+<link rel="stylesheet" href="../assets/fonts.css">
+<link rel="stylesheet" href="../assets/ui.css">
+<style>
+/* Only the mockup page itself. Everything the game uses is in the assets folder. */
+html { background: #0b0a18; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; overflow-x: hidden; }
+.strip-top { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: center; padding: 10px 24px; background: #0e0d20; border-bottom: 2px solid var(--line); }
+.strip-top p { margin-right: auto; }
+.strip-top a { color: var(--gold); text-underline-offset: 4px; }
+.hero { position: relative; height: 600px; overflow: hidden; }
+.hero > canvas { position: absolute; left: 0; bottom: 0; max-width: none; }
+.hero-in { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; padding-top: 40px; }
+.hero .logo { font-size: 64px; line-height: 1; display: flex; gap: .3em; flex-wrap: wrap; justify-content: center; }
+.hero .sub { margin: 26px 0 0; text-shadow: 0 2px 0 #0b0a18, 2px 0 0 #0b0a18, -2px 0 0 #0b0a18, 0 -2px 0 #0b0a18; }
+.hero .panel { width: 360px; margin-top: 34px; }
+section { max-width: 1440px; margin: 0 auto; padding: 64px 24px 0; }
+section > h2 { font-size: 32px; line-height: 46px; }
+section > .lead { max-width: 66ch; margin: 4px 0 28px; color: var(--soft); }
+.cards { display: flex; flex-wrap: wrap; gap: 24px 10px; justify-content: center; }
+.folk { border: 2px solid var(--line); } .folk .wall { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+.sizes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 28px; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(364px, 1fr)); gap: 40px 24px; justify-items: center; }
+figure { margin: 0; width: 364px; }
+figcaption { padding-top: 14px; } figcaption h3 { font-size: 16px; line-height: 26px; } figcaption p { color: var(--soft); }
+.phone, .desk { position: relative; }
+.phone.here { outline: 4px solid var(--gold); outline-offset: 4px; }
+.phone { width: 364px; height: 764px; border: 2px solid #4a4b80; background: #000; overflow: hidden; }
+.desk { width: 100%; max-width: 1200px; height: 744px; margin: 0 auto; border: 2px solid #4a4b80; overflow: hidden; }
+.narrow { display: none; } @media (max-width: 1220px) { .narrow { display: inline; } }
+.bit { min-height: 300px; display: grid; align-content: center; padding: 14px; background: var(--w-night) 0 0 / 192px 96px; image-rendering: pixelated; }
+.words { columns: 300px; column-gap: 12px; } .words .panel { break-inside: avoid; margin-bottom: 12px; } .words .panel > p { margin-top: 6px; } .words h3 { font-size: 16px; line-height: 26px; } .words canvas { width: 40px; height: 40px; }
+.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px; }
+.parts h3 { font-size: 16px; line-height: 26px; margin-bottom: 8px; } .parts h3:not(:first-child) { margin-top: 22px; }
+.stonebg { background: var(--w-night) 0 0 / 192px 96px; image-rendering: pixelated; padding: 12px 8px 8px; }
+.who { display: flex; align-items: center; gap: 4px; margin-top: 8px; } .who span { margin-right: 4px; } .who button { width: 48px; height: 48px; padding: 2px; border: 2px solid transparent; background: none; cursor: pointer; } .who button[aria-pressed=true] { border-color: var(--gold); } .who canvas { width: 40px; height: 40px; }
+.icons { display: flex; flex-wrap: wrap; gap: 14px; }
+.sw { display: flex; } .sw i { flex: 1; height: 44px; }
+.foot { max-width: 1440px; margin: 0 auto; padding: 64px 24px 80px; color: var(--soft); }
+@media (max-width: 1180px) { .hero .logo { font-size: 48px; } }
+@media (max-width: 1220px) { .desk { height: auto; } .desk .screen.two { display: flex; } .desk .two .right { border-left: 0; } .desk .chat { max-height: 420px; } }
+@media (max-width: 860px) {
+  .hero { height: 760px; } .hero-in { padding-top: 26px; } .hero .logo { font-size: 40px; flex-direction: column; align-items: center; gap: 12px; } .hero .logo .a { font-size: 32px; margin-bottom: 12px; } .hero .panel { width: min(344px, calc(100% - 16px)); margin-top: 24px; }
+  section { padding: 48px 8px 0; } section > h2, section > .lead, .sizes, .foot { padding-left: 8px; padding-right: 8px; }
+  .strip-top { padding: 10px 16px; } .strip-top p { width: 100%; }
+  .shots { grid-template-columns: minmax(0, 1fr); } figure, .phone { width: 100%; max-width: 364px; }
+  .desk .wall.big { grid-template-columns: repeat(4, minmax(0, 1fr)); } .desk .wall.big .win canvas { width: 80px; height: 88px; } .desk .floor { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body class="game">
+<div class="strip-top"><p>Design mockup. Look around, then tell me what to change.</p><a href="#characters">Characters</a><a href="#players">Players</a><a href="#screens">Phone screens</a><a href="#computer">Computer screen</a><a href="#bits">Messages</a><a href="#words">Night words</a><a href="#parts">Small parts</a></div>
+
+<header class="hero" id="hero">
+  <canvas id="heroArt" aria-hidden="true"></canvas>
+  <div class="hero-in">
+    <h1 class="logo" id="logo"></h1>
+    <p class="sub">The battle of good and evil</p>
+    <div class="panel" id="join"></div>
+  </div>
+</header>
+
+<main>
+<section id="characters"><h2>The 13 characters</h2><p class="lead">Each one follows your printed card: the same person and the same rules, now in English. The border shows the camp.</p><div class="cards" id="cards"></div></section>
+<section id="players"><h2>Players</h2><p class="lead">In the room everyone is an ordinary townsperson, so a look never gives away a role. Each player is a lit window. When they fall asleep, their lamp goes out.</p><div class="folk" data-time="night" id="folk"></div></section>
+<section id="screens"><h2>Phone screens</h2><p class="lead">One game from start to finish, as Kelly sees it unless noted. The buttons work: each one does its job or takes you to the next screen.</p>
+  <div class="sizes" id="sizes"><span>Show a game with</span><button type="button" class="btn gold" data-size="12" aria-pressed="true">12 players</button><button type="button" class="btn" data-size="27" aria-pressed="false">27 players</button></div>
+  <div class="shots" id="shots"></div></section>
+<section id="computer"><h2>On a computer</h2><p class="lead">The same day talk with more room: everyone on the wall, and the chat always open beside it. <span class="narrow">Open this page in a wide window to see them side by side.</span></p><div class="desk" id="desk"></div></section>
+<section id="bits"><h2>Short messages</h2><p class="lead">Small windows that open on top of a screen, for new players and for when something is in the way.</p><div class="shots" id="bitsBox"></div></section>
+<section id="words"><h2>What the game says at night</h2><p class="lead">Your host script, now in English. Two Bible references did not match their passages and are corrected: John 18:4 for night 3, Matthew 26:47-48 for Judas. Your script has nothing for Caiaphas, for Samson and for the night before Jesus rises, so those lines are my suggestion.</p><div class="words" id="wordsBox"></div></section>
+<section id="parts"><h2>Small parts</h2><p class="lead">The pieces that every screen is built from.</p><div class="parts" id="partsBox"></div></section>
+</main>
+<p class="foot">Every picture, icon and letter on this page is drawn by the files in the assets folder. The finished game loads those same files.</p>
+
+<script src="../assets/art.js"></script>
+<script src="../assets/roles.js"></script>
+<script src="../assets/ui.js"></script>
+<script src="../assets/screens.js"></script>
+<script>
+UI.init(); UI.fit(document.body, 380);
+const $ = s => document.querySelector(s);
+
+/* ---------- a sample game ---------- */
+const PEOPLE = [ // name, look, role; the first 12 are the small game
+  ['Kelly', 7, 'samuel'], ['Aaron', 1, 'priest'], ['Mei', 19, 'jesus'], ['Tom', 3, 'nicodemus'], ['Priya', 4, 'peter'], ['Ben', 5, 'priest'],
+  ['Marco', 6, 'samson'], ['Grace', 0, 'believer'], ['Leo', 8, 'judas'], ['Victor', 9, 'believer'], ['Amara', 17, 'saul'], ['Jun', 22, 'believer'],
+  ['Sofia', 2, 'believer'], ['Ada', 10, 'caiaphas'], ['Omar', 11, 'priest'], ['Hana', 12, 'believer'], ['Samir', 13, 'stephen'], ['Daniel', 14, 'believer'], ['Lin', 15, 'nathanael'],
+  ['Theo', 16, 'believer'], ['Ravi', 18, 'priest'], ['Maximilian', 20, 'believer'], ['Kofi', 21, 'believer'], ['Ida', 23, 'believer'], ['Noor', 24, 'believer'], ['Hugo', 25, 'priest'], ['志明', 27, 'believer'],
+].map(([name, look, role]) => ({ name, look, role, camp: { red: 'red', blue: 'blue', split: 'blue', grey: 'grey' }[ROLES[role].camp] }));
+const id = name => PEOPLE.findIndex(p => p.name === name);
+const count = people => people.reduce((c, p) => ({ ...c, [p.role]: (c[p.role] || 0) + 1 }), {});
+let N = 12, V = {};
+const sample = n => {
+  const big = n > 12, all = PEOPLE.slice(0, n), base = all.map(({ name, look }) => ({ name, look })), me = 0;
+  const asleep = { night1: [], night2: ['Victor', ...(big ? ['Kofi'] : [])] }; asleep.day2 = [...asleep.night2, 'Grace']; asleep.night3 = [...asleep.day2, 'Ben']; asleep.night7 = ['Victor', 'Ben', 'Jun', 'Aaron', ...(big ? ['Kofi', 'Hana', 'Omar', 'Ravi'] : [])];
+  const wall = (when, more = {}) => base.map(p => ({ ...p, out: asleep[when].includes(p.name), ...(more[p.name] || {}) })), left = when => n - asleep[when].length;
+  const names = (...roles) => all.filter(p => roles.includes(p.role)).map(p => p.name), glow = (list, o) => Object.fromEntries(list.map(x => [x, o])), priests = names('priest'), seen = names('priest', 'caiaphas', 'nicodemus');
+  const chat = [
+    { note: 'Morning of day 2. Grace fell asleep in the night.', icon: 'sun' },
+    { who: id('Tom'), text: 'Grace was the only one pushing for Ben yesterday. I don’t think that is a coincidence.' },
+    { who: id('Ben'), text: 'Or someone wants you to think exactly that. I voted for Victor like half of you did.' },
+    { note: 'Marco spoke for 0:41', icon: 'sound' },
+    { who: id('Amara'), text: 'Marco is right, Leo has been very quiet' },
+    { who: id('Leo'), text: 'I am quiet because I have nothing yet. Who did Priya vote for?' },
+    { who: id('Kelly'), text: 'Watch Ben today. I can’t say why.' },
+  ];
+  const talk = { day: 2, lamp: .62, left: '3:06', awake: left('day2'), me, chat };
+  const views = {
+    enter: { name: 'Kelly', look: 7, inside: 0 },
+    room: { players: wall('night1', { Kelly: { tag: 'key' } }), counts: count(all), me, host: me },
+    roles: { n, counts: count(all) },
+    role: { role: 'samuel', back: true },
+    idle: { night: 1, lamp: .7, left: '0:21', awake: n, verse: 'first' },
+    check: { act: 'samuel', night: 2, lamp: .45, left: '0:14', awake: left('night2'), players: wall('night2', { Kelly: { locked: true } }), picked: id('Ben'), result: 'red', note: 'Night 1: Leo looked Blue' },
+    guard: { act: 'peter', night: 2, lamp: .5, left: '0:16', awake: left('night2'), players: wall('night2', { Priya: { locked: true }, Mei: { locked: true } }), picked: id('Kelly') },
+    priests: { night: 2, lamp: .55, left: '0:17', awake: left('night2'), me: id('Aaron'), players: wall('night2', glow(priests, { tag: 'hood', camp: 'red' })), picked: id('Grace'), votes: { [id('Grace')]: priests.length }, chat: [{ note: big ? 'The priests are you, Ben, Omar, Ravi and Hugo. Most votes decide.' : 'The priests are you and Ben. Most votes decide.', icon: 'hood' }, { who: id('Ben'), text: 'Grace is on to me. Tonight?' }, { who: id('Aaron'), text: 'Yes. Then we blame Tom.' }] },
+    skill: { night: 2, lamp: .8, left: '0:10', awake: left('night2'), skill: 'nicodemus' },
+    morning: { day: 2, lamp: .5, left: '0:05', awake: left('day2'), fallen: [PEOPLE[id('Grace')]] },
+    talk: { ...talk, players: wall('day2', { Priya: { speaking: true } }), speaker: id('Priya'), said: '0:23', next: ['Tom'], hand: false },
+    speak: { ...talk, lamp: .4, left: '2:12', players: wall('day2'), floorLeft: '0:38', live: false, muted: false },
+    vote: { day: 2, lamp: .3, left: '0:12', awake: left('day2'), players: wall('day2'), picked: id('Ben'), voted: big ? [22, 24] : [8, 10] },
+    sees: { night: 3, lamp: .6, left: '0:18', awake: left('night3'), players: wall('night3', { Kelly: { camp: 'blue', tag: 'eye' }, ...glow(seen, { camp: 'red', tag: 'down' }) }), samuel: 'Kelly', red: seen },
+    save: { night: 3, lamp: .5, left: '0:15', awake: left('night3'), target: PEOPLE[id('Amara')] },
+    asleep: { ...talk, players: wall('day2'), me: id('Victor'), chat: chat.slice(0, 5) },
+    event: { night: 7, lamp: .6, left: '0:14', awake: left('night7'), event: 'nicodemus' },
+    visit: { act: 'nicodemus', night: 7, lamp: .6, left: '0:14', awake: left('night7'), players: wall('night7', { Tom: { locked: true } }), passage: 'nicodemus' },
+    wake: { act: 'wake', night: 6, lamp: .5, left: '0:15', awake: left('night7') - 2, players: wall('night7', { Mei: { out: true }, Grace: { out: true } }).map((p, i) => p.out ? { ...p, ...(seen.includes(p.name) || p.name === 'Mei' ? { locked: true } : { open: true }) } : { ...p, locked: true }), picked: id('Grace') },
+    rise: { day: 6, lamp: .5, left: '0:05', awake: left('night7'), risen: [PEOPLE[id('Mei')], PEOPLE[id('Grace')]] },
+    end: { winner: 'Blue', day: big ? 10 : 7, won: true, why: 'Every Red player is asleep.', players: all, missions: [{ ok: true, text: 'Mei’s mission: Nicodemus turned Blue on night 7.' }] },
+    desk: { ...talk, players: wall('day2', { Priya: { speaking: true } }), speaker: id('Priya'), said: '0:23', next: ['Tom'], hand: false },
+  };
+  const mine = { idle: 'believer', guard: 'peter', skill: 'nicodemus', visit: 'nicodemus', priests: 'priest', save: 'jesus', wake: 'jesus', sees: 'jesus', asleep: 'believer' }, and = a => a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  const notes = { samuel: ['Night 1: Leo looked Blue.', 'Night 2: Ben looked Red.'], jesus: [`Night 3: Kelly is Samuel. ${and(seen)} are Red.`], priest: [`The priests are you${and(['', ...priests.slice(1)])}.`] };
+  for (const k in views) if (!['enter', 'room', 'roles', 'end'].includes(k)) { const role = mine[k] || 'samuel'; Object.assign(views[k], { role, counts: count(all), code: 'K7Q4MX', notes: k === 'role' || k === 'sees' ? [] : notes[role] }); }
+  return views;
+};
+const ABOUT = {
+  enter: ['Enter', 'One link, one room. Type a name, pick a look, walk in.'],
+  room: ['The room', 'Lamps light up as people arrive. The key marks whoever opened the room and may start. The question mark explains the game to new players.'],
+  roles: ['Roles', 'The game suggests a mix for the number of players. You can change it before you start. Tap a name to read its card.'],
+  role: ['Your role', 'Your card arrives face down. Press the button to see who you are.'],
+  idle: ['Night falls', 'As Grace sees it. If you have nothing to do tonight, you see the sleeping town and a passage from your host script.'],
+  priests: ['Priests choose', 'As Aaron sees it. Priests see each other and whisper in a private chat. A stone shows whom the others have chosen.'],
+  guard: ['Peter guards', 'As Priya sees it. Everyone who points at one player does it on this same screen, with their own question and button.'],
+  check: ['Samuel checks', 'Choose a window, get a thumb. Nobody else sees the answer.'],
+  skill: ['The end of the night', 'As {who} sees it. Every night closes with this moment from your script: whoever has a special skill says whether to use it. Everyone else waits. “Use it tonight” takes you to night 7.'],
+  morning: ['Morning', 'Everyone learns at the same moment whose lamp went out. The role stays secret. Tap the window to see it again.'],
+  talk: ['Talk', 'Type whenever you like, or raise your hand to speak. One voice at a time, so a big group can still follow.'],
+  asleep: ['Asleep', 'As Victor sees it at the same moment. Sleepers follow along but learn no secrets, because Jesus may wake them again.'],
+  speak: ['Your turn to speak', 'The microphone opens only when you press the button, and closes when your turn is over.'],
+  vote: ['Vote', 'Votes stay hidden until everyone is done. Then they drop as stones, all at once. Press Done to see it.'],
+  sees: ['Night 3: Jesus sees', 'As Mei sees it, from your script: who is Samuel and who is Red, but never Judas.'],
+  save: ['Jesus is asked', 'From night 3, if the attack would succeed. Saying yes means falling asleep tonight and rising on the third day.'],
+  wake: ['Jesus chooses', 'As Mei sees it, the night before rising. Whoever Jesus knows to be Red cannot be chosen.'],
+  rise: ['The third day', 'Jesus rises and wakes one Blue player with him. Tap a window to see it again.'],
+  event: ['A special event', 'When someone uses a special skill, every phone shows its passage, as if your host reads it aloud. Nobody sees who it is.'],
+  visit: ['The one who acts', 'The same moment on {who}’s phone: read, open your eyes, choose, get the answer.'],
+  end: ['The end', 'You see at once whether you won and why. Every window shows who was who.'],
+};
+const box = k => k === 'desk' ? $('#desk') : k === 'join' ? $('#join') : document.querySelector(`[data-s="${k}"]`);
+const FN = { check: 'pick', guard: 'pick', wake: 'pick', visit: 'pick', skill: 'late', event: 'late' }, draw = k => k === 'join' ? UI.render(box(k), SCREENS.join(V[k])) : SCREENS.show(box(k), FN[k] || k, V[k]); // some phones show the same kind of screen
+
+/* the four special skills: three phones show the same moment for any of them */
+const SPECIAL = { saul: 'Amara', nicodemus: 'Tom', judas: 'Leo', caiaphas: 'Ada' }; let WHO = 'nicodemus';
+const as = r => {
+  WHO = r; const s = sample(N), i = id(SPECIAL[r]) < N ? id(SPECIAL[r]) : id('Grace'), me = { role: r, notes: [] }; // the small game has no Caiaphas, so Grace stands in
+  V.skill = { ...s.skill, ...me, skill: r, night: r === 'judas' ? 3 : 2, awake: s[r === 'judas' ? 'save' : 'skill'].awake }; V.event = { ...s.event, event: r };
+  V.visit = { ...s.visit, ...me, act: r, passage: r, players: s.visit.players.map((p, j) => ({ ...p, locked: j === i })) };
+  ['skill', 'event', 'visit'].forEach(k => { draw(k); box(k).nextElementSibling.querySelector('p').textContent = ABOUT[k][1].replace('{who}', PEOPLE[i].name) + (r === 'caiaphas' && N === 12 && k !== 'event' ? ' The 12-player game has no Caiaphas, so Grace stands in.' : ''); });
+  document.querySelectorAll('[data-who]').forEach(x => x.setAttribute('aria-pressed', x.dataset.who === r));
+};
+
+/* ---------- the page ---------- */
+$('#logo').innerHTML = UI.logo();
+$('#cards').innerHTML = Object.keys(ROLES).map(UI.card).join('');
+$('#folk').innerHTML = UI.wall(PEOPLE.map((p, i) => ({ ...p, camp: '', out: [4, 14, 15, 22].includes(i) })), { time: 'night', mode: 'full' });
+$('#shots').innerHTML = Object.entries(ABOUT).map(([k, [t, d]]) => `<figure><div class="phone" data-s="${k}"></div><figcaption><h3>${t}</h3><p>${d}</p>${d.includes('{who}') || k === 'event' ? `<div class="who"><span>See it as</span>${Object.keys(SPECIAL).map(r => `<button type="button" data-who="${r}" title="${ROLES[r].name}" aria-label="${ROLES[r].name}">${UI.art('head', { role: r })}</button>`).join('')}</div>` : ''}</figcaption></figure>`).join('');
+$('#bitsBox').innerHTML = [
+  [SCREENS.box('how'), 'How to play', 'Behind the question mark in the room.'],
+  [`<div class="panel">${SCREENS.join({ name: 'Kelly', look: 7, inside: 5, problem: 'taken' })}</div>`, 'Same name', 'Two people with one name would be confusing, so the second one picks another.'],
+  [`<div class="panel">${SCREENS.join({ problem: 'playing' })}</div>`, 'Too late, or a new phone', 'Closing the page by accident is no problem: the same phone finds its seat by itself. The seat code on your card is only for coming back on a different one.'],
+  [SCREENS.box('mic'), 'Before your first words', 'It comes up when you raise your hand for the first time. Whoever prefers typing can play the whole game without a microphone.'],
+  [SCREENS.box('lost'), 'No connection', 'The game keeps your place and goes on by itself as soon as you are back.'],
+].map(([html, t, d]) => `<figure><div class="bit">${html}</div><figcaption><h3>${t}</h3><p>${d}</p></figcaption></figure>`).join('');
+$('#wordsBox').innerHTML = [['night', 'Every night'], ['first', 'Only on night 1'], ['third', 'Only on night 3'], ...['priest', 'peter', 'samuel', 'jesus'].map(r => [r, ROLES[r].name]), ['wake', 'Jesus', 'The night before rising'], ['late', 'The end of the night'], ...['saul', 'medium', 'nicodemus', 'judas', 'caiaphas'].map(r => [r, ROLES[r].name, r === 'medium' ? 'Only on the phone of the priest King Saul found' : 'Special event']), ['samson', 'Samson', 'When Samson falls asleep']].map(([k, t, when]) => { const s = SCRIPT[k]; return `<div class="panel"><div class="row">${ROLES[k] ? UI.art('head', { role: k }) : ''}<h3>${t}</h3></div>${when ? `<p class="soft">${when}</p>` : ''}${s.say ? `<p>${s.say}</p><p class="soft">${s.ref}</p>` : ''}<p class="is-gold">${s.ask || s}</p></div>`; }).join('');
+const swatch = (...c) => `<div class="sw">${c.map(x => `<i style="background:${x}"></i>`).join('')}</div>`;
+$('#partsBox').innerHTML = `
+  <div><h3>Buttons</h3><div class="stack"><button type="button" class="btn gold">Start the game</button><button type="button" class="btn">${UI.icon('gear')}Roles</button><button type="button" class="btn blue">${UI.icon('eye')}Check Ben</button><button type="button" class="btn red">${UI.icon('hood')}Attack Grace</button><button type="button" class="btn" disabled>Waiting for the others</button></div>
+  <h3>Letters</h3><p class="soft" style="margin-bottom:10px">Pixel letters are the default. Anyone who finds them hard to read can switch, here or with the Aa button at the door.</p><div class="row"><button type="button" class="btn gold grow" data-letters="pixel" aria-pressed="true">Pixel</button><button type="button" class="btn grow" data-letters="plain" aria-pressed="false">Plain</button><button type="button" class="btn grow" data-letters="large" aria-pressed="false">Large</button></div></div>
+  <div><h3>The flame is the timer</h3><div class="row stonebg" style="justify-content:space-around">${[1, .7, .45, .2, .08, 0].map(p => UI.art('timer', { p }, 'width:36px;height:52px')).join('')}</div>
+  <h3>The wall through the day</h3><div class="row" style="gap:0">${['dawn', 'day', 'dusk', 'night'].map((t, i) => `<div data-time="${t}" style="flex:1"><div class="wall" style="padding:10px 0 8px"><div class="win">${UI.art('window', { look: [13, 16, 12, 9][i], time: t })}</div></div></div>`).join('')}</div>
+  <h3>The back of every card</h3><div style="zoom:calc(2 / 3)">${UI.cardBack()}</div></div>
+  <div><h3>Icons</h3><div class="icons">${Object.keys(Art.ICON).map(k => UI.icon(k, 'x3')).join('')}</div><h3>Colours: night, lamp, stone, Blue, Red</h3>${swatch('#0b0a18', '#14132c', '#23234c', '#3a3a6e')}${swatch('#8a5016', '#c98a24', '#f2c044', '#ffe994')}${swatch('#3c2c2e', '#6f5445', '#a4835f', '#f0dcac')}${swatch('#101a3e', '#2c5794', '#4a83bb', '#84b6dc')}${swatch('#2c0818', '#5b1022', '#8e1c2c', '#c03a3a')}</div>`;
+const heroFit = () => { const h = $('#hero'), s = innerWidth <= 860 ? 2 : 3, c = $('#heroArt'), w = Math.ceil(h.clientWidth / s), y = Math.ceil(h.clientHeight / s); if (+c.dataset.w === w && +c.dataset.h === y) return; Object.assign(c.dataset, { art: 'title', w, h: y }); c.style.width = w * s + 'px'; c.style.height = y * s + 'px'; UI.paint(c); };
+heroFit(); let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(heroFit, 120); }).observe($('#hero'));
+const start = n => { N = n; V = sample(n); V.join = { ...V.enter }; ['join', ...Object.keys(ABOUT), 'desk'].forEach(draw); as(WHO); };
+start(12); UI.hydrate();
+
+/* ---------- pretend play: what each button does in this mockup ---------- */
+const NEXT = { join: { enter: 'room' }, enter: { enter: 'room' }, room: { roles: 'roles', start: 'role' }, roles: { done: 'room' }, guard: { act: 'check' }, check: { sleep: 'skill' },  visit: { sleep: 'end' }, speak: { finish: 'vote' }, sees: { sleep: 'save' }, save: { save: 'wake', sleep: 'wake' }, wake: { act: 'rise' }, end: { replay: 'room' } };
+const go = k => { const p = box(k); p.scrollIntoView({ block: 'center' }); p.classList.add('here'); setTimeout(() => p.classList.remove('here'), 1600); };
+let kind = 'pixel'; const letters = k => { kind = k; UI.letters(k); document.querySelectorAll('[data-letters]').forEach(x => { const on = x.dataset.letters === k; x.classList.toggle('gold', on); x.setAttribute('aria-pressed', on); }); };
+const soon = (k, v, who, then) => { v.waiting = who; clearTimeout(v.w); v.w = setTimeout(() => { v.waiting = null; if (V[k] === v) { then(); draw(k); } }, 1300); }; // the others need a moment too
+const said = (k, v, text, next) => { const skill = v.skill; v.skill = null; v.text = text; setTimeout(() => { if (V[k] !== v) return; v.skill = skill; v.text = ''; draw(k); go(next); }, 1300); };
+const DO = {
+  letters: () => letters(UI.LETTERS[(UI.LETTERS.indexOf(kind) + 1) % 3]),
+  how: (k, v) => { v.box = 'how'; },
+  live: (k, v) => { v.live = true; },
+  finish: (k, v) => { v.live = false; },
+  use: (k, v) => said(k, v, 'You use your skill tonight. Wait for your moment.', 'visit'),
+  keep: (k, v) => said(k, v, 'You keep your skill. Others are still choosing.', 'morning'),
+  ready: (k, v) => soon(k, v, 3, () => go('idle')),
+  attack: (k, v) => soon(k, v, N > 12 ? 2 : 'Ben', () => go('guard')),
+  look: (k, v) => { v.look = (v.look + 1) % Art.FOLK.length; },
+  turn: (k, v) => { v.back = !v.back; v.seen = true; },
+  flip: (k, v, r) => { v.counts = { ...v.counts, [r]: v.counts[r] ? 0 : 1 }; },
+  more: (k, v, r) => { v.counts = { ...v.counts, [r]: Math.min(SCREENS.MAX[r], (v.counts[r] || 0) + 1) }; },
+  less: (k, v, r) => { v.counts = { ...v.counts, [r]: Math.max(1, (v.counts[r] || 0) - 1) }; },
+  suggest: (k, v) => { v.counts = count(PEOPLE.slice(0, N)); },
+  act: (k, v) => { const r = PEOPLE[v.picked].role; if (k === 'check') v.result = ['priest', 'nicodemus', 'caiaphas'].includes(r) ? 'red' : 'blue'; if (k === 'visit') { v.result = v.act === 'caiaphas' || r === (v.act === 'saul' ? 'priest' : 'jesus') ? 'yes' : 'no'; v.note = v.result === 'no' ? '' : { judas: 'They cannot act today, and fall asleep after the vote.', caiaphas: 'The next time Samuel checks them, they look Red.' }[v.act]; } },
+  sleep: (k, v) => { if (k === 'check' || k === 'visit') { v.result = null; v.picked = null; if (k === 'visit') { v.passage = v.act; v.note = ''; } } },
+  open: (k, v) => { v.passage = null; },
+  read: (k, v, r) => { v.peek = r === v.role ? true : r; },
+  allow: (k, v) => { v.box = null; v.mic = v.hand = true; },
+  type: (k, v) => { v.box = null; },
+  invite: (k, v) => { v.copied = true; clearTimeout(v.t); v.t = setTimeout(() => { v.copied = false; draw(k); }, 1600); },
+  hand: (k, v) => { if (v.mic) v.hand = !v.hand; else v.box = 'mic'; }, // the first time, explain what the browser is about to ask
+  card: (k, v) => { v.peek = !v.peek; },
+  mute: (k, v) => { v.muted = !v.muted; },
+  nobody: (k, v) => { v.picked = null; },
+  done: (k, v) => {
+    if (k !== 'vote') return; soon(k, v, 2, () => tally(v));
+  },
+  again: (k, v) => { if (k === 'vote') { v.result = null; v.awake = v.voted[1]; return; } v.still = true; clearTimeout(v.t); v.t = setTimeout(() => { v.still = false; draw(k); }, 1100); },
+};
+const tally = v => { // the sample votes of the others, plus yours
+    const by = N > 12 ? { Ben: 11, Tom: 7, Leo: 5 } : { Ben: 4, Tom: 3, Leo: 2 }, stones = {}; for (const [name, c] of Object.entries(by)) stones[id(name)] = c;
+    if (v.picked != null) stones[v.picked] = (stones[v.picked] || 0) + 1;
+    const top = Math.max(...Object.values(stones)), first = Object.keys(stones).filter(i => stones[i] === top), mine = v.picked === id('Ben');
+    v.awake = v.voted[1] - (first.length > 1 ? 0 : 1);
+    v.result = { stones, out: first.length > 1 ? null : +first[0], by: `${top} of ${Object.values(stones).reduce((a, b) => a + b, 0)} votes: ${mine ? 'you, ' : ''}Tom, Priya, Marco${N > 12 ? ' and others' : ' and Amara'}` }; v.again = 'Try again (mockup only)';
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.size) { document.querySelectorAll('[data-size]').forEach(x => { const on = x === b; x.classList.toggle('gold', on); x.setAttribute('aria-pressed', on); }); start(+b.dataset.size); return; }
+  if (b.dataset.letters) { letters(b.dataset.letters); return; }
+  if (b.dataset.who) { as(b.dataset.who); return; }
+  const host = b.closest('[data-s], #desk, #join'); if (!host) return;
+  const k = host.dataset.s || host.id, v = V[k];
+  if (b.matches('.win[data-i]')) { if (k === 'priests') { v.votes = { ...v.votes }; if (v.picked != null) v.votes[v.picked]--; v.votes[+b.dataset.i] = (v.votes[+b.dataset.i] || 0) + 1; } v.picked = +b.dataset.i; draw(k); }
+  else { const act = b.dataset.do, next = (NEXT[k] || {})[act]; if (DO[act]) { DO[act](k, v, b.dataset.role); draw(k); } if (next) go(next); }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target.querySelector('input'), host = e.target.closest('[data-s], #desk'), text = f.value.trim(); if (!host || !text) return;
+  const k = host.dataset.s || host.id, v = V[k]; v.chat = [...v.chat, { who: v.me, text }]; f.value = ''; draw(k);
+});
+</script>
+</body>
+</html>
