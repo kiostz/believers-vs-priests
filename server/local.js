@@ -57,9 +57,11 @@ export const serve = ({ port = 8787, host = '127.0.0.1', speed = 1, saved = null
     reader(socket, text => { c.at = Date.now(); if (text === '{"t":"alive"}') { io.send(c, text); return; } if (conns.has(c)) room.message(c, text); });
     const bye = () => { if (!conns.delete(c)) return; room.closed(c); }; socket.on('close', bye); socket.on('error', bye);
   });
+  let at = port; server.on('error', e => { if (e.code !== 'EADDRINUSE' || !at || at >= port + 20) throw e; server.listen(++at, host); }); // another game is open there: take the next number
   server.listen(port, host, () => { const p = server.address().port; if (!quiet) console.log(`The game is open at http://localhost:${p}  (stop it with Ctrl+C)`); if (!quiet && host === '0.0.0.0') for (const a of Object.values(os.networkInterfaces()).flat()) if (a.family === 'IPv4' && !a.internal) console.log(`For phones in the same Wi-Fi: http://${a.address}:${p}`); done({ port: p, room, saved: () => state, close: () => { clearTimeout(timer); for (const c of conns) c.socket.destroy(); server.close(); } }); });
 });
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const speed = process.argv.includes('fast') ? 10 : 1, bots = +(process.argv.find(a => a.startsWith('bots=')) || '').slice(5) || 0;
-  serve({ port: +process.env.PORT || 8787, host: process.argv.includes('wifi') ? '0.0.0.0' : undefined, speed }).then(({ port }) => { if (bots) fill(port, Math.min(26, bots), { pace: speed }); });
+  const wifi = process.argv.includes('wifi');
+  serve({ port: +process.env.PORT || (wifi ? 8800 : 8787), host: wifi ? '0.0.0.0' : undefined, speed }).then(({ port }) => { if (bots) fill(port, Math.min(26, bots), { pace: speed }); });
 }

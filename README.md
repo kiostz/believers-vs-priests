@@ -15,7 +15,7 @@ node server/local.js bots=8
 Then open <http://localhost:8787>, type a name, walk in and press "Start the game". Eight simple computer players join you. They choose by chance.
 
 - Several players on one computer: open `http://localhost:8787/?seat=1`, `?seat=2` and so on in different tabs.
-- On real phones in the same Wi-Fi: `node server/local.js wifi bots=8`. It prints the address for the phones. Windows asks whether to allow it; private networks are enough.
+- On real phones in the same Wi-Fi: `node server/local.js wifi bots=8`. It prints an address: open that one on the phones and on the computer. Windows asks whether to allow it; private networks are enough.
 - `node server/local.js bots=8 fast` lets the clock run ten times as fast.
 
 ## Put it online
