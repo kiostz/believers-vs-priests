@@ -19,7 +19,7 @@
 .soft { color: var(--soft); } .is-blue { color: var(--blue); } .is-red { color: var(--red); } .is-grey { color: var(--grey); } .is-gold { color: var(--gold); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ico { display: inline-block; width: 22px; height: 22px; background: center / 22px 22px no-repeat; image-rendering: pixelated; vertical-align: middle; flex: none; }
-.ico.x3 { width: 33px; height: 33px; background-size: 33px 33px; } .ico.x6 { width: 66px; height: 66px; background-size: 66px 66px; }
+.ico.x3 { width: 33px; height: 33px; background-size: 33px 33px; }
 
 /* ---------- panels, buttons, fields ---------- */
 .panel, .scroll, .btn, .field { border: 16px solid transparent; border-image-slice: 8 fill; border-image-width: 16px; border-image-repeat: stretch; image-rendering: pixelated; }
@@ -112,9 +112,8 @@ button.win:not(:disabled):hover canvas { filter: brightness(1.14); }
 .card.noted > canvas { height: 150px; object-fit: cover; object-position: 50% 72%; } /* your notes matter more than the picture */ @container (max-height: 640px) { .card.noted > canvas, .peek .card > canvas { display: none; } }
 .screen .card, .peek .card { margin: 0 auto; } .screen .card-wins, .peek .card-wins { position: sticky; bottom: 0; background: #0f0d1c; padding-bottom: 6px; margin-bottom: -6px; } /* how you win stays in sight, however long the card is */
 .dock { padding: 10px; } .screen > .dock.fill { flex: 1 0 auto; } .center { text-align: center; }
-.abs-b { position: absolute; left: 10px; right: 10px; bottom: 10px; }
 .dock.solid { background: #0e0d20; border-top: 2px solid var(--line); }
-.cover { position: absolute; inset: 0; overflow: hidden; } .cover canvas { width: 100%; }
+.cover { position: absolute; inset: 0; overflow: hidden; }
 .logo { font-family: var(--title); line-height: 1; }
 .enter .logo { font-size: 40px; } .enter .logo .a { font-size: 24px; margin: 12px 0 24px; }
 @container (max-height: 360px) { .enter .logo { font-size: 32px; } .enter .logo .a { font-size: 16px; margin: 6px 0 14px; } } /* a short phone */
