@@ -426,7 +426,7 @@ Phone to server, as JSON, at most 2 KB each:
 | `say` with a text of at most 240 characters | talk or whisper, whichever is open |
 | `alive` | a sign of life: every 25 seconds, and at once when the page becomes visible or the phone has a network again. It is answered at once |
 
-These buttons stay on the phone: how to play, look, letters, invite, reading a card, opening the own card, turning it, "Open your eyes", "show again", opening Roles, and Done or Back on the Roles screen.
+These buttons stay on the phone: how to play, look, letters, invite, reading a card, opening the own card, turning it, "Open your eyes", opening Roles, and Done or Back on the Roles screen.
 
 Every view carries a **step number** that goes up with each step of the game, and every message about the game repeats it, `say` too. Whatever belongs to an earlier step is dropped. A tap that arrives too late therefore cannot count for the next step, and a late whisper is never shown in the talk. The talk stays the same step when its clock drops to 20 seconds.
 

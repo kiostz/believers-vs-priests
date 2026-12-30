@@ -111,7 +111,7 @@ const DO = {
   longer: () => send({ t: 'minutes', minutes: V.d.minutes + 1 }), shorter: () => send({ t: 'minutes', minutes: V.d.minutes - 1 }),
   faster: k => pace(k, 1), slower: k => pace(k, -1),
   read: r => { L.peek = V.d.role && r === V.d.role ? true : r; }, card: () => { L.peek = !L.peek; },
-  turn: () => { L.face = !L.face; L.seen = true; }, open: () => { L.opened = true; }, again: () => { clearTimeout(L.t); flicker(); },
+  turn: () => { L.face = !L.face; L.seen = true; }, open: () => { L.opened = true; },
   nobody: () => { V.d.picked = -1; send({ t: 'pick', n: V.n, seat: -1 }); },
   act: () => { if (L.picked != null) deed('act', { seat: L.picked }); },
   code: () => { L.peek = false; L.box = 'code'; L.data = { code: V.d.code }; }, askstop: () => { L.peek = false; L.box = 'askstop'; }, stop: () => { L.box = ''; L.peek = false; deed('stop'); },
