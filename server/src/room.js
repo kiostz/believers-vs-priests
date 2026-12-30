@@ -6,12 +6,14 @@
 import roles from '../../assets/roles.js';
 import { TIMES, LEAST, MOST, DECK, MAX, adapt, wrong, suggest, total, deal, act, over, stop, awake, list } from './rules.js';
 import { view, ending } from './views.js';
+import { NAMES, need, choose } from './bots.js';
 
 const SEC = 1000, OLDEST = 1, CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0, O, 1, I, L
-export const ROOM = { away: 120 * SEC, empty: 1800 * SEC, roll: 20 * SEC, key: 20 * SEC, again: 60 * SEC, sign: 60 * SEC, near: 120 * SEC, silent: 60 * SEC };
+export const ROOM = { away: 120 * SEC, bot: 120 * SEC, empty: 1800 * SEC, roll: 20 * SEC, key: 20 * SEC, again: 60 * SEC, sign: 60 * SEC, near: 120 * SEC, silent: 60 * SEC };
 const clean = (s, max) => [...(typeof s === 'string' ? s : '').normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
 const alike = s => s.normalize('NFKD').toLowerCase().replace(/[\p{Mn}\p{Cf}\s\p{P}\u115f\u1160\u2800\u3164\uffa0]/gu, ''); // Ben, ben and B.e.n are the same name
 const TAKEN = new Set(['you', 'nobody', 'saul', 'medium', ...Object.values(roles.ROLES).map(r => alike(r.name))]);
+const SENT = '{"t":"no","why":"sent"}';
 const fresh = () => ({ v: 1, list: [], key: null, mix: null, minutes: 5, roll: null, want: null, asked: 0, game: null, done: null, lines: 0, whispers: 0, empty: 0 });
 
 const mark = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (b >>> 0).toString(36) + (a >>> 0).toString(36); }; // a short sign for a long text
@@ -22,22 +24,26 @@ export class Room {
   /* ---------- small questions ---------- */
   of(c) { return (c.me && this.S.list.find(m => m.id === c.me)) || null; }
   on(id) { return this.io.conns().some(c => c.me === id); }
+  people() { return this.S.game.ids.filter(id => { const m = this.S.list.find(x => x.id === id); return m && !m.bot; }); } // the seats of a game that belong to a person, there or not
+  played(k) { const m = this.S.list.find(x => x.id === this.S.game.ids[k]); return !!m && (!!m.bot || (m.off > 0 && !this.on(m.id) && this.io.now() - m.off >= ROOM.bot)); } // a bot acts for this seat: it is one, or it plays for somebody who has left
+  missed(m, ms) { return this.io.now() - Math.max(m.off, this.S.game.day || 0) >= ms; } // away for so long since this day began: nothing by day may tell who was already away at night
+  open(k) { const m = this.S.list.find(x => x.id === this.S.game.ids[k]); return this.played(k) && (!!m.bot || this.missed(m, ROOM.bot)); } // everybody may know by day that a bot plays here
   seat(m) { return m && this.S.game ? this.S.game.ids.indexOf(m.id) : -1; }
-  near() { const now = this.io.now(); return this.S.game.ids.filter(id => { const m = this.S.list.find(x => x.id === id); return m && (this.on(id) || now - m.off < ROOM.near); }); } // had a connection during the last 2 minutes
+  near() { const now = this.io.now(); return this.S.game.ids.filter(id => { const m = this.S.list.find(x => x.id === id); return m && !m.bot && (this.on(id) || now - m.off < ROOM.near); }); } // had a connection during the last 2 minutes
 
   /* ---------- what a phone sees ---------- */
   see(c) {
     const S = this.S, g = S.game, m = this.of(c), i = this.seat(m), now = this.io.now(), playing = g ? { day: g.round, awake: awake(g).length, of: g.seats.length } : null;
     const box = !m || i >= 0 ? {} : this.box(m);
     if (i >= 0) {
-      const day = g.step === 'talk' || g.step === 'vote', lost = !day ? [] : g.ids.map((id, k) => k).filter(k => { const x = S.list.find(y => y.id === g.ids[k]); return x && !this.on(x.id) && now - Math.max(x.off, g.day || 0) >= ROOM.sign; });
-      const [s, d] = view(g, i, { code: g.codes[i], stop: g.stop.length ? [g.stop.length, g.seats.length] : null, stopping: g.stop.includes(i), lost });
+      const day = g.step === 'talk' || g.step === 'vote', lost = !day ? [] : g.ids.map((id, k) => k).filter(k => { const x = S.list.find(y => y.id === g.ids[k]); return x && !x.bot && !this.on(x.id) && this.missed(x, ROOM.sign); }), bots = g.ids.map((id, k) => k).filter(k => S.list.some(x => x.id === g.ids[k] && x.bot) || (lost.includes(k) && this.open(k)));
+      const [s, d] = view(g, i, { code: g.codes[i], stop: g.stop.length ? [g.stop.length, this.people().length] : null, stopping: g.stop.includes(i), lost: lost.filter(k => !bots.includes(k)), bots });
       return { s, d, n: g.n, ends: g.ends, len: g.len * SEC };
     }
     if (m && m.fin != null && S.done) return { s: 'end', d: { ...ending(S.done, m.fin), ...box }, n: 0 };
-    if (!m || g) return { s: 'enter', d: { inside: S.list.length, full: !m && S.list.length >= MOST, playing, member: !!m, ...box }, n: 0 };
+    if (!m || g) return { s: 'enter', d: { inside: S.list.length, full: !m && S.list.length >= MOST && !S.list.some(x => x.bot), playing, member: !!m, ...box }, n: 0 };
     const n = S.list.length, counts = adapt(S.mix, Math.max(LEAST, n));
-    return { s: 'room', d: { players: S.list.map(x => ({ name: x.name, look: x.look, ...(this.on(x.id) ? {} : { out: true }), ...(x.id === S.key ? { tag: 'key' } : {}) })), me: S.list.indexOf(m), host: S.list.findIndex(x => x.id === S.key), counts: S.mix && S.fits === false ? S.mix : counts, wrong: this.wrong(), own: !!S.mix, minutes: S.minutes, calling: !!S.roll, asking: S.want ? (S.want.id === m.id ? 'You have' : (S.list.find(x => x.id === S.want.id) || {}).name + ' has') : '', ...box }, n: 0 };
+    return { s: 'room', d: { players: S.list.map(x => ({ name: x.name, look: x.look, ...(x.bot ? { bot: true } : this.on(x.id) ? {} : { out: true }), ...(x.id === S.key ? { tag: 'key' } : {}) })), me: S.list.indexOf(m), host: S.list.findIndex(x => x.id === S.key), counts: S.mix && S.fits === false ? S.mix : counts, wrong: this.wrong(), own: !!S.mix, minutes: S.minutes, calling: !!S.roll, asking: S.want ? (S.want.id === m.id ? 'You have' : (S.list.find(x => x.id === S.want.id) || {}).name + ' has') : '', ...box }, n: 0 };
   }
   wrong() { const S = this.S, n = Math.max(LEAST, S.list.length); return S.fits === false ? wrong(S.mix, n) : ''; }
   box(m) {
@@ -51,7 +57,7 @@ export class Room {
   /* ---------- everything that happens goes through here ---------- */
   run(fn) {
     const io = this.io;
-    this.due(); if (fn) fn(); this.tidy(); io.save(JSON.stringify(this.S)); // saved before anybody is told
+    this.due(); if (fn) fn(); this.play(); this.tidy(); io.save(JSON.stringify(this.S)); // saved before anybody is told
     for (const c of io.conns()) { if (!c.ok) continue; const v = JSON.stringify(this.see(c)), h = mark(v); if (h !== c.last) { io.send(c, `{"t":"view","now":${io.now()},${v.slice(1)}`); c.last = h; c.keep(); } } // c.last also survives a sleep of the server: nobody misses a change, and nobody gets a message for nothing
     io.wake(this.next());
   }
@@ -60,7 +66,7 @@ export class Room {
   due() {
     const S = this.S, now = this.io.now();
     for (const c of this.io.conns()) if (now - this.io.seen(c) > ROOM.silent) { this.io.drop(c); this.gone(c); }
-    for (const m of S.list) if (!m.off && !this.on(m.id)) m.off = now; // a restart of the server cuts all connections without a word
+    for (const m of S.list) if (!m.bot && !m.off && !this.on(m.id)) m.off = now; // a restart of the server cuts all connections without a word
     if (S.list.length && !S.empty && !this.io.conns().some(c => c.me)) S.empty = now;
     this.stand();
     if (S.want && now >= S.want.ends) { if (S.list.some(m => m.id === S.want.id)) S.key = S.want.id; S.want = null; }
@@ -73,15 +79,45 @@ export class Room {
     const S = this.S, t = [], g = S.game, now = this.io.now();
     for (const c of this.io.conns()) if (c.me) t.push(this.io.seen(c) + ROOM.silent + SEC); // a phone can fall silent without a word
     if (S.want) t.push(S.want.ends); if (S.roll) t.push(S.roll.ends); if (S.empty) t.push(S.empty + ROOM.empty); else if (S.list.length) t.push((Math.floor(now / ROOM.empty) + 2) * ROOM.empty); // looks again some time later, in case a restart has cut everybody
-    if (g) { if (g.ends) t.push(g.ends); if (g.step === 'talk' || g.step === 'vote') for (const m of S.list) if (m.off && g.ids.includes(m.id)) { const at = Math.max(m.off, g.day || 0) + ROOM.sign; if (at > now) t.push(at); } } else for (const m of S.list) if (m.off) t.push(m.off + ROOM.away);
+    if (g) { if (g.ends) t.push(g.ends); if (g.step === 'talk' || g.step === 'vote') for (const m of S.list) if (m.off && g.ids.includes(m.id)) { const at = Math.max(m.off, g.day || 0); for (const x of [at + ROOM.sign, at + ROOM.bot]) if (x > now) t.push(x); }
+      for (const k in g.mind) if (g.mind[k].at) t.push(g.mind[k].at); if (g.ends) for (const m of S.list) if (m.off && m.off + ROOM.bot > now && g.ids.includes(m.id)) t.push(m.off + ROOM.bot); } else for (const m of S.list) if (m.off) t.push(m.off + ROOM.away);
     return t.length ? Math.max(now + 50, Math.min(...t)) : null;
   }
   tidy() { // the key always has an owner, and a changed mix follows the number of people
-    const S = this.S; if (!S.list.some(m => m.id === S.key)) S.key = S.list.length ? S.list[0].id : null;
+    const S = this.S; if (!S.game && !S.list.some(m => !m.bot)) S.list = []; // bots do not stay alone
+    if (!S.list.some(m => m.id === S.key)) S.key = (S.list.find(m => !m.bot) || { id: null }).id;
     if (S.want && (!S.list.some(m => m.id === S.want.id) || S.want.id === S.key)) S.want = null;
     const n = Math.max(LEAST, S.list.length);
     if (S.mix && S.n !== n) { S.mix = { ...S.mix, believer: Math.max(0, (S.mix.believer || 0) + n - total(S.mix)) }; if (wrong(S.mix, n)) S.mix = null; }
     S.n = n; S.fits = !S.mix || !wrong(S.mix, n);
+  }
+
+  /* ---------- the bots ---------- */
+  play() { // whatever a bot does goes through handle(), like a message from a phone
+    const g = this.S.game, now = this.io.now(); if (!g) return; if (!g.ends) { g.mind = {}; return; } // nobody is there: they wait too
+    const mind = g.mind = g.mind || {}, seats = g.ids.map((id, k) => k), pals = k => (g.night && g.night.pack.includes(k) ? g.night.pack : []);
+    for (const k of seats) if (mind[k] && mind[k].at && mind[k].at <= now && this.played(k) && this.S.game === g) {
+      const v = view(g, k), n = g.n, c = { me: g.ids[k], ok: true, keep() {} }; mind[k].at = 0; if (mind[k].key !== this.wish(k, v)) continue;
+      if (need(v) === 'say') { const s = g.spoke[k]; g.spoke[k] = [g.round, s && s[0] === g.round ? s[1] + 1 : 1]; }
+      for (const a of choose(v, pals(k), n => this.io.rnd(n))) this.handle(c, { ...a, n }, now);
+    }
+    if (this.S.game !== g) return; this.follow();
+    for (const k of seats) { // when each of them will act next
+      const key = this.played(k) ? this.wish(k, view(g, k)) : ''; if (!key) { delete mind[k]; continue; } if (mind[k] && mind[k].key === key) continue;
+      const [from, to] = g.step === 'talk' ? [5, 60] : [4, 15], wait = Math.min((from * SEC + this.io.rnd((to - from) * SEC)), (g.ends - now) * 0.7); mind[k] = { key, at: Math.ceil((now + wait) / 1000) * 1000 }; // whole seconds: several act in one go, and are saved once
+    }
+  }
+  wish(k, v) { // what this seat wants to do, with a sign that it is still the same thing
+    const g = this.S.game, what = need(v); if (!what || ((what === 'say' || what === 'vote') && !this.open(k))) return ''; if (what !== 'say') return g.n + what;
+    const s = (g.spoke = g.spoke || {})[k], n = s && s[0] === g.round ? s[1] : 0; return n < 2 ? g.n + what + n : '';
+  }
+  follow() { // bots never hold up the vote: they are ready when more than half of the people who are awake are
+    const g = this.S.game; if (g.step !== 'talk' || g.last) return; const live = awake(g), bots = live.filter(k => this.open(k)), people = live.filter(k => !bots.includes(k));
+    if (people.length ? people.filter(k => g.ready.includes(k)).length * 2 > people.length : bots.every(k => !this.wish(k, view(g, k)))) for (const k of bots) this.step(() => act(g, k, { do: 'vote' }));
+  }
+  addBot() {
+    const S = this.S, io = this.io, free = NAMES.filter(n => !S.list.some(x => alike(x.name) === alike(n))); if (S.list.length >= MOST || !free.length) return;
+    S.list.push({ id: io.token().slice(0, 12), token: io.token(), name: free[io.rnd(free.length)], look: io.rnd(28), off: 0, fin: null, bot: true });
   }
 
   /* ---------- one step of the game ---------- */
@@ -114,18 +150,18 @@ export class Room {
   }
   stand() { const g = this.S.game; if (g && g.ends && !g.ids.some(id => this.on(id))) { g.left = Math.max(1, g.ends - this.io.now()); g.ends = null; } } // nobody is there: the clock stands still
   leave(m) { const S = this.S; S.list = S.list.filter(x => x !== m); if (S.roll) { S.roll.yes = S.roll.yes.filter(id => id !== m.id); this.rollDone(); } }
-  sendOut(m) { for (const c of this.io.conns()) if (c.me === m.id) { c.me = null; c.keep(); this.io.send(c, '{"t":"no","why":"sent"}'); } this.leave(m); } // the phone stays connected, at the door, and may walk in again
+  sendOut(m) { for (const c of this.io.conns()) if (c.me === m.id) { c.me = null; c.keep(); this.io.send(c, SENT); } if (!m.bot && !this.on(m.id) && m.off) this.S.sent = [...(this.S.sent || []), m.token].slice(-30); this.leave(m); } // the phone stays connected, at the door, and may walk in again
   closed(c) { this.run(() => this.gone(c)); }
   out(c) { this.io.drop(c); this.closed(c); }
 
   /* ---------- the start ---------- */
-  rollDone() { const S = this.S, r = S.roll, all = S.list.every(m => r.yes.includes(m.id)); if (all) return r.yes.length >= LEAST ? this.deal() : undefined; if (!r.ask && r.yes.length >= LEAST && S.list.every(m => r.yes.includes(m.id) || !this.on(m.id))) { r.ask = true; r.ends = this.io.now() + ROOM.roll; } }
+  rollDone() { const S = this.S, r = S.roll; if (!S.list.some(m => !m.bot)) { S.roll = null; return; } const all = S.list.every(m => r.yes.includes(m.id)); if (all) return r.yes.length >= LEAST ? this.deal() : undefined; if (!r.ask && r.yes.length >= LEAST && S.list.every(m => r.yes.includes(m.id) || !this.on(m.id))) { r.ask = true; r.ends = this.io.now() + ROOM.roll; } }
   rollOver() { const S = this.S, r = S.roll; if (!r.ask && r.yes.length >= LEAST) { r.ask = true; r.ends = this.io.now() + ROOM.roll; } else S.roll = null; }
   deal() {
     const S = this.S, io = this.io, who = S.list.filter(m => S.roll.yes.includes(m.id)), code = () => Array.from({ length: 6 }, () => CHARS[io.rnd(CHARS.length)]).join(''), codes = new Set();
     while (codes.size < who.length) codes.add(code());
     S.roll = null; S.done = null; S.lines = 0; S.whispers = 0; io.clear(); for (const m of S.list) m.fin = null;
-    S.game = { ...deal(who, adapt(S.mix, who.length), io.rnd, S.minutes), ids: who.map(m => m.id), codes: [...codes], stop: [], left: null, day: 0 };
+    S.game = { ...deal(who, adapt(S.mix, who.length), io.rnd, S.minutes), ids: who.map(m => m.id), codes: [...codes], stop: [], left: null, day: 0, mind: {}, spoke: {} };
     S.game.ends = io.now() + S.game.len * SEC;
     for (const c of io.conns()) if (c.ok && this.seat(this.of(c)) >= 0) io.send(c, '{"t":"chat","all":true,"lines":[]}');
   }
@@ -142,15 +178,15 @@ export class Room {
     switch (m.t) {
       case 'hello': {
         if (c.ok) return; if (typeof m.v !== 'number' || !(m.v >= OLDEST)) { io.send(c, '{"t":"old"}'); return; }
-        c.ok = true; c.me = null; c.last = undefined; S.empty = 0; c.keep(); const x = typeof m.token === 'string' && S.list.find(y => y.token === m.token); if (x) this.bind(c, x); return;
+        c.ok = true; c.me = null; c.last = undefined; S.empty = 0; c.keep(); const x = typeof m.token === 'string' && S.list.find(y => y.token === m.token); if (x) this.bind(c, x); else if (S.sent && S.sent.includes(m.token)) { S.sent = S.sent.filter(t => t !== m.token); io.send(c, SENT); } return; // sent out while away: it is told now, and does not walk in by itself
       }
       case 'enter': {
         const name = clean(m.name, 12), look = Number.isInteger(m.look) && m.look >= 0 && m.look < 99 ? m.look : 0, k = alike(name);
         if (g && !me) return 'playing'; if (i >= 0) return;
         if (!k) return 'empty'; if (TAKEN.has(k)) return 'role'; if (S.list.some(x => x !== me && alike(x.name) === k)) return 'taken';
         if (me) { me.name = name; me.look = look; me.fin = null; return; }
-        if (S.list.length >= MOST) return 'full';
-        const x = { id: io.token().slice(0, 12), token: io.token(), name, look, off: 0, fin: null }; S.list.push(x); S.empty = 0; c.me = x.id; c.keep(); io.send(c, JSON.stringify({ t: 'you', token: x.token })); return;
+        const last = S.list.length >= MOST && S.list.findLast(y => y.bot); if (S.list.length >= MOST && !last) return 'full';
+        const x = { id: io.token().slice(0, 12), token: io.token(), name, look, off: 0, fin: null }; S.list.push(x); S.empty = 0; c.me = x.id; c.keep(); if (last) this.leave(last); io.send(c, JSON.stringify({ t: 'you', token: x.token })); return;
       }
       case 'back': { // the seat code, on another phone
         const old = (this.tries.get(c.ip) || []).filter(t => now - t < 60 * SEC); if (old.length >= 5) return 'many';
@@ -183,7 +219,7 @@ export class Room {
     }
     switch (m.do) {
       case 'replay': me.fin = null; return;
-      case 'start': if (!key || g || S.roll || S.list.length < LEAST || this.wrong()) return; S.want = null; S.roll = { yes: [me.id], ask: false, ends: now + ROOM.roll }; return this.rollDone();
+      case 'start': if (!key || g || S.roll || S.list.length < LEAST || this.wrong()) return; S.want = null; S.roll = { yes: [me.id, ...S.list.filter(x => x.bot).map(x => x.id)], ask: false, ends: now + ROOM.roll }; return this.rollDone();
       case 'here': if (!S.roll || S.roll.yes.includes(me.id)) return; S.roll.yes.push(me.id); return this.rollDone();
       case 'without': if (key && S.roll && S.roll.ask && S.roll.yes.length >= LEAST) this.deal(); return;
       case 'wait': if (key && S.roll && S.roll.ask) { S.roll.ask = false; S.roll.ends = now + ROOM.roll; } return;
@@ -191,6 +227,7 @@ export class Room {
       case 'hold': if (key) S.want = null; return;
       case 'gone': if (key && S.want) { S.key = S.want.id; S.want = null; } return;
       case 'give': { const x = Number.isInteger(m.seat) ? S.list[m.seat] : null; if (key && !g && x && x !== me && this.on(x.id)) { S.key = x.id; S.want = null; } return; }
+      case 'addbot': if (key && !g && !S.roll) this.addBot(); return;
       case 'kick': { const x = Number.isInteger(m.seat) ? S.list[m.seat] : null; if (key && !g && x && x !== me && x.name === m.name) this.sendOut(x); return; } // the name too: the list may have moved since the window was tapped
     }
   }

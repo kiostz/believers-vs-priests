@@ -1,7 +1,7 @@
 /* Believers vs Priests: the rules of one running game.
  * No clock, no network, no chance of its own: act() is one player's action, over() means that the time of a step is up.
  * Every step says how long it lasts (g.len, in seconds); room.js keeps the time.
- * The rules are written down in docs/superpowers/specs/2026-12-26-believers-vs-priests-online-game-design.md, section 7. */
+ * The rules are written down in docs/specs/2026-12-26-believers-vs-priests-online-game-design.md, section 7. */
 
 export const TIMES = { cards: 60, night: 45, verse: 15, late: 30, event: 40, answer: 10, news: 8, rise: 15, samson: 30, vote: 45, result: 10, last: 20 };
 export const SPECIAL = ['saul', 'nicodemus', 'judas', 'caiaphas']; // the order of the special events

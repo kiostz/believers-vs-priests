@@ -2,6 +2,8 @@
 
 A werewolf game with Bible characters, in pixel art, for 6 to 27 friends. One link, one room. The game deals the cards, leads the night, runs the votes and counts, so everybody plays.
 
+Fewer than 6 people? Whoever has the key taps "Add a bot". Easy bots choose by chance, and they also play the seat of somebody who has left a game for 2 minutes.
+
 It is not online yet. You can already try it on your own computer.
 
 ## Try it on your own computer

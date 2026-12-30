@@ -82,6 +82,7 @@ button.win { cursor: pointer; }
 button.win:disabled:not(.out) { opacity: .45; } button.win.out:not(:disabled) .win-name { color: var(--cream); } button.win.out.locked { opacity: .45; }
 button.win:not(:disabled):hover canvas { filter: brightness(1.14); }
 .win .tag { position: absolute; left: calc(50% + 14px); top: 2px; display: flex; gap: 2px; } .dense .win .tag { top: -2px; } .win .tag.lost { left: calc(50% - 38px); top: auto; bottom: 26px; }
+.win .bot { position: absolute; left: calc(50% - 38px); bottom: 26px; padding: 0 4px; background: #1d6f5c; color: #fff; font-size: 12px; line-height: 16px; } .dense .win .bot, .strip .win .bot { left: calc(50% - 26px); }
 .win .stones { position: absolute; left: calc(50% - 44px); top: -4px; display: flex; align-items: center; } .dense .win .stones { left: 0; top: 0; }
 .win .stones .ico { filter: drop-shadow(0 2px 0 #120c1a); }
 .win .stones b { font: 16px/22px var(--title); margin-left: -1px; text-shadow: 2px 2px 0 #120c1a, -2px 0 0 #120c1a, 2px 0 0 #120c1a, 0 -2px 0 #120c1a, 0 2px 0 #120c1a; }

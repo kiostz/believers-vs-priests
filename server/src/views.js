@@ -10,11 +10,11 @@ const ANSWER = {
   saul: { yes: 'Now Red knows Samuel. Keep the Medium awake, secretly.' },
 };
 
-/* o: { code, stop: [how many want to stop, of how many], stopping: this player is one of them, lost: seats without a connection (only shown by day) } */
+/* o: { code, stop: [how many want to stop, of how many], stopping: this player is one of them, lost: seats without a connection (only shown by day), bots: seats that a bot plays (if it plays for somebody who left, only shown by day) } */
 export const view = (g, i, o = {}) => {
   const p = g.seats[i], r = p.role, N = g.night, name = k => g.seats[k].name, card = k => ({ name: name(k), look: g.seats[k].look }), live = awake(g).length;
   const base = { role: r, counts: g.counts, notes: p.notes, me: i, awake: live, code: o.code || '', stop: o.stop || null, stopping: !!o.stopping };
-  const wall = (more = {}, free = null) => g.seats.map((q, k) => ({ ...card(k), out: !q.up, ...(o.lost && o.lost.includes(k) ? { lost: true } : {}), ...(free && !free.includes(k) ? { locked: true } : {}), ...(more[k] || {}) }));
+  const wall = (more = {}, free = null) => g.seats.map((q, k) => ({ ...card(k), out: !q.up, ...(o.lost && o.lost.includes(k) ? { lost: true } : {}), ...(o.bots && o.bots.includes(k) ? { bot: true } : {}), ...(free && !free.includes(k) ? { locked: true } : {}), ...(more[k] || {}) }));
   const S = seatOf(g, 'samuel'), warning = !lastChance(g) ? '' : g.round === LAST_DAY ? 'This is the last day.' : 'If nobody falls asleep today, the game ends without a winner.';
   switch (g.step) {
     case 'cards': return ['role', { ...base, waiting: g.ready.includes(i) ? g.seats.length - g.ready.length : 0, ready: g.ready.includes(i) }];

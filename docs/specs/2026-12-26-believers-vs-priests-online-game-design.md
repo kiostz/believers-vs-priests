@@ -367,7 +367,7 @@ Whatever a player learns in secret is also written on their own card as a note (
 - **Names** have 1 to 12 characters. Two people inside cannot have the same name; capital letters, spaces, dots and accents make no difference. "You", "Nobody" and the names of the 13 roles need an addition, as in "Peter W." ★44, or "Samuel fell asleep" would sound like the role.
 - **Name and look** can be changed until the cards are dealt. The place in the list and the key stay.
 - **Being away.** Whoever locks the phone or looks at another app stays on the list for 2 minutes, with a dark window and the word "away". After that they are off the list, and walk in again by themselves when the phone comes back, if the page is still open.
-- **Sending somebody out.** In the room, the key holder taps a window, also a dark one, and chooses "Send out of the room" ([mockup](../../mockups/send-out-of-the-room.html)). The other phone goes back to the door and says why. It can walk in again, but not by itself. During a game nobody can be sent out.
+- **Sending somebody out.** In the room, the key holder taps a window, also a dark one, and chooses "Send out of the room" ([mockup](../mockups/send-out-of-the-room.html)). The other phone goes back to the door and says why. It can walk in again, but not by itself. During a game nobody can be sent out.
 - **The key** ★20 belongs to whoever came in first. The holder can give it to somebody else by tapping their window. Everybody else has a button "Ask for the key": the holder then has 20 seconds to answer "Keep it"; without an answer the key moves to the one who asked. This can happen once a minute. If the holder is off the list, the key goes to whoever has been inside longest. The key only matters in the room; during a game nobody has special rights.
 - **Start** ★21 first asks every phone in the room "Are you there?". When all have tapped "I am here", the cards are dealt. If somebody has not after 20 seconds, the key holder sees who it is and chooses "Start without Ben", or "Wait", which asks for another 20 seconds. If the key holder does not choose within 20 seconds, or if fewer than 6 have tapped, everybody is back in the room and nothing has started. Whoever has not tapped gets no card and keeps their place for the next game. The number of cards adapts as in 7.3.
 - **The deal.** Seats are given out in the order of the list, cards by chance. Then the door is closed. Whoever comes later reads that a game is going on, which day it is and how many are awake ★23. When the game ends, the door opens by itself.
@@ -605,7 +605,7 @@ The game will be at `https://kiostz.github.io/believers-vs-priests/`.
 - "How to play" says that cameras should be off in a group call, because they show who is busy at night.
 - The scripts that checked the mockup's screens are still not in the repository.
 
-**Designed on 30 December 2026, not built:** easy computer players, see [their design](2026-12-30-easy-bots-design.md).
+**Added on 30 December 2026:** easy bots, see [their design](2026-12-30-easy-bots-design.md).
 
 **Tested:** `npm test` in `server` plays 20,000 random games next to a second, independent writing of section 7, looks for every secret of 7.8 in the messages, and lets 6, 12 and 27 simulated phones play whole evenings.
 

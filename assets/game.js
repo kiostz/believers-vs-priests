@@ -120,7 +120,7 @@ const DO = {
 el.addEventListener('click', e => {
   stay(); const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.matches('.win[data-i]')) {
-    const i = +b.dataset.i; if (V.s === 'room') { if (i === V.d.me) { P = { door: true }; D.problem = ''; D.name = V.d.players[i].name; D.look = V.d.players[i].look; } else if (V.d.me === V.d.host) { L.box = 'guest'; L.data = { name: V.d.players[i].name, out: V.d.players[i].out }; } }
+    const i = +b.dataset.i; if (V.s === 'room') { if (i === V.d.me) { P = { door: true }; D.problem = ''; D.name = V.d.players[i].name; D.look = V.d.players[i].look; } else if (V.d.me === V.d.host) { L.box = 'guest'; L.data = { name: V.d.players[i].name, out: V.d.players[i].out, bot: V.d.players[i].bot }; } }
     else if (V.s === 'pick') L.picked = i; else if (V.s === 'priests' || V.s === 'vote') { V.d.picked = i; send({ t: 'pick', n: V.n, seat: i }); }
   } else { const act = b.dataset.do; if (!act || act === 'say') return; if (DO[act]) DO[act](b.dataset.role); else deed(act); }
   draw();
