@@ -2,6 +2,7 @@
  * Plain Node, no packages:  node test/rules.js   One line per group, exit code 1 if anything is wrong. */
 import assert from 'node:assert/strict';
 import { TIMES, NOBODY, LAST_DAY, DECK, LEAST, MOST, total, suggest, wrong, adapt, seatOf, awake, side, lastChance, targets, deal, stop, won, over, act } from '../src/rules.js';
+import { view } from '../src/views.js';
 
 /* ---------- tools ---------- */
 let checks = 0, broken = 0, fails = [];
@@ -98,10 +99,24 @@ group('Samuel: the four lines in order, accusation used up by one check', () => 
   g = night(1, down(cast(), B5)); no(go(g, SA, SA), 'himself'); no(go(g, SA, B5), 'a sleeper'); go(g, SA, B1); no(go(g, SA, B2), 'two checks'); g = night(1, down(cast(), SA)); no(go(g, SA, B1), 'asleep');
 });
 group('the list of Jesus on night 3', () => {
-  let g = night(3); is(g.list, [NI, CA, P1, P2, P3], 'the list'); yes(notes(g, J).includes('P02 is Samuel'), 'Samuel is named'); no(/P05|P09/.test(notes(g, J)), 'Judas or King Saul is named');
+  let g = night(3); is(g.list, [NI, CA, P1, P2, P3], 'the list'); no(/Samuel|P02/.test(notes(g, J)), 'Samuel is named'); no(/P05|P09/.test(notes(g, J)), 'Judas or King Saul is named');
   g = night(3, cast(x => { x.converted = 2; x.seats[P2].role = 'medium'; down(x, P1, CA); })); is(g.list, [CA, P1, P2, P3], 'sleepers and the Medium, not a converted Nicodemus');
   g = night(3, down(cast(), J)); is(g.list, null, 'Jesus asleep'); is(notes(g, J), '', 'Jesus asleep, note'); pass(g, 'night'); is(g.list, null, 'not shown later');
   for (const r of [1, 2, 4]) is(night(r).list, null, `night ${r}`);
+});
+group('what the marks by day show (my-marks design, section 4)', () => {
+  const day = g => pass(g, 'talk'), marks = (g, i) => view(g, i)[1].known, red = m => Object.keys(m || {}).filter(k => m[k] === 'red').map(Number);
+  let g = night(3); g.accused = [B1]; const [s, d] = view(g, J); is(s, 'sees', 'the screen of night 3'); no(/amuel/.test(JSON.stringify({ ...d, counts: 0 })), 'Samuel is on the screen of Jesus'); is(d.players.map(p => p.camp || ''), g.seats.map((p, i) => (i === J ? '' : [NI, CA, P1, P2, P3].includes(i) ? 'red' : 'blue')), 'the lights of night 3');
+  day(g); is(red(marks(g, J)), [NI, CA, P1, P2, P3], 'Red for Jesus by day, an accused player stays Blue'); is(Object.keys(marks(g, J)).length, g.seats.length - 1, 'everybody but himself'); is([marks(g, J)[JU], marks(g, J)[KS], marks(g, J)[NA]], ['blue', 'blue', 'blue'], 'Judas, King Saul and Nathanael');
+  const was = marks(g, J); g.converted = 3; g.seats[P1].role = 'medium'; g.medium = 3; g.mediumSeat = P1; is(marks(g, J), was, 'the marks of Jesus follow the game'); pass(g, 'vote'); is(marks(g, J), was, 'in the vote');
+  down(g, J); is(marks(g, J), undefined, 'Jesus asleep'); g.seats[J].up = true; is(marks(g, J), was, 'Jesus awake again');
+  g = day(night(2)); is(marks(g, J), undefined, 'Jesus before night 3'); g = night(3, down(cast(), J)); day(g); g.seats[J].up = true; is(marks(g, J), undefined, 'Jesus was asleep on night 3');
+  g = night(1); go(g, SA, B1); day(g); is(marks(g, SA), { [B1]: 'blue' }, 'a Believer'); g = pass(g, 'night'); go(g, SA, P1); day(g); is(marks(g, SA), { [B1]: 'blue', [P1]: 'red' }, 'two answers');
+  for (const [k, c] of [[JU, 'blue'], [KS, 'blue'], [NA, 'blue'], [NI, 'red'], [CA, 'red']]) { g = night(1); go(g, SA, k); is(marks(day(g), SA), { [k]: c }, `Samuel checks seat ${k}`); }
+  g = night(1); g.accused = [B1]; go(g, SA, B1); day(g); is(marks(g, SA), { [B1]: 'red' }, 'a false answer stays'); pass(g, 'night'); go(g, SA, B1); is(marks(day(g), SA), { [B1]: 'blue' }, 'the later answer counts');
+  g = day(night(1)); is(marks(g, KS), undefined, 'King Saul before the Medium'); g = day(use(night(1), KS, B1)); is(marks(g, KS), undefined, 'King Saul was wrong'); g = day(use(night(1), KS, P1)); is([marks(g, KS), marks(g, P1)], [{ [P1]: 'medium' }, { [SA]: 'samuel' }], 'King Saul and the Medium');
+  for (const i of [NI, SA, PE, SM, JU, ST, CA, NA, P2, P3, B1]) is(marks(g, i), undefined, `seat ${i} has marks`);
+  g = night(1); delete g.looks; go(g, SA, B1); is(marks(day(g), SA), { [B1]: 'blue' }, 'a game from before the update');
 });
 
 /* ---------- 7.4, the end of the night ---------- */

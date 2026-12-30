@@ -75,6 +75,7 @@ const draw = () => {
   if (s === 'room') v.copied = P.copied;
   if (s === 'role') { v.back = !L.face; v.seen = L.seen || v.ready; }
   if (s === 'pick' && !v.result) v.picked = L.picked;
+  if (s === 'talk' || (s === 'vote' && !v.result)) { v.marking = !!L.marks; v.guess = guesses(v.code); }
   if (v.passage && (L.opened || v.result)) v.passage = '';
   if (s === 'morning' || s === 'rise') v.still = L.still;
   if (s === 'watch') v.chat = v.whispers ? whisper : talk; else if (s === 'priests') v.chat = [{ note: v.intro, icon: 'hood' }, ...whisper]; else if (s === 'talk' || s === 'asleep') v.chat = talk;
@@ -100,6 +101,8 @@ const deed = (act, more) => send({ t: 'do', do: act, n: V.n, ...more });
 const enter = () => { const f = el.querySelector('input[name=name]'); if (f) D.name = f.value; store.set('name', D.name); store.set('look', D.look); if (!D.name.trim()) { D.problem = 'empty'; draw(); return; } if (V && V.s === 'room') P = {}; if (!send({ t: 'enter', name: D.name, look: D.look })) inside = true; /* not connected yet: it walks in by itself */ };
 const mix = f => { const c = { ...(P.counts || V.d.counts) }; f(c); P.counts = c; send({ t: 'mix', counts: c }); clearTimeout(P.t); P.t = setTimeout(() => { P.counts = null; draw(); }, 1500); };
 const pace = (what, way) => send({ t: 'pace', what, seconds: V.d.pace[what] + way * (what === 'done' ? 1 : 5) });
+const guesses = code => { let g = null; try { g = JSON.parse(store.get('guesses')); } catch { /* none */ } return g && g.code === code && g.on ? g.on : {}; }; // what this player has marked, only on this phone; the seat code is new for every game
+const mark = i => { const code = V.d.code, on = { ...guesses(code) }, g = SCREENS.nextGuess(on[i]); if (g) on[i] = g; else delete on[i]; store.set('guesses', JSON.stringify({ code, on })); };
 const CARDS = ['guest', 'own', 'cards'];
 const about = name => { const p = V.d.players.find(x => x.name === name); if (!p) return null; const has = {}; for (const x of V.d.players) if (x.set && x !== p) (has[x.set] = has[x.set] || []).push(x.name); return { ...p, me: V.d.players[V.d.me] === p, counts: V.d.counts, has }; }; // what the small windows of the key holder say about one player
 const guest = () => ({ seat: V.d.players.findIndex(p => p.name === L.data.name), name: L.data.name }); // the list may have moved since the window was tapped
@@ -120,7 +123,7 @@ const DO = {
   act: () => { if (L.picked != null) deed('act', { seat: L.picked }); },
   code: () => { L.peek = false; L.box = 'code'; L.data = { code: V.d.code }; }, askstop: () => { L.peek = false; L.box = 'askstop'; }, stop: () => { L.box = ''; L.peek = false; deed('stop'); },
   give: () => { L.box = ''; deed('give', guest()); }, kick: () => { L.box = ''; deed('kick', guest()); },
-  cards: () => { L.box = 'cards'; }, choose: r => { L.box = ''; deed('set', { ...guest(), role: r }); }, bychance: () => { L.box = ''; deed('set', { ...guest(), role: '' }); },
+  marks: () => { L.marks = !L.marks; }, cards: () => { L.box = 'cards'; }, choose: r => { L.box = ''; deed('set', { ...guest(), role: r }); }, bychance: () => { L.box = ''; deed('set', { ...guest(), role: '' }); },
   watch: () => { L.box = ''; deed('watch', { on: true }); }, join: () => { L.box = ''; deed('watch', { on: false }); }, door: () => door(V.d.me),
   done: () => { if (P.roles) P = {}; else deed('done'); },
   replay: () => { deed('replay'); }, playhere: () => { away = false; since = Date.now(); connect(); },
@@ -129,7 +132,7 @@ el.addEventListener('click', e => {
   stay(); const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.matches('.win[data-i]')) {
     const i = +b.dataset.i; if (V.s === 'room') { const key = V.d.me === V.d.host; if (key) { L.box = i === V.d.me ? 'own' : 'guest'; L.data = about(V.d.players[i].name); } else if (i === V.d.me) door(i); }
-    else if (V.s === 'pick') L.picked = i; else if (V.s === 'priests' || V.s === 'vote') { V.d.picked = i; send({ t: 'pick', n: V.n, seat: i }); }
+    else if (V.s === 'talk') { if (L.marks) mark(i); } else if (V.s === 'pick') L.picked = i; else if (V.s === 'priests' || V.s === 'vote') { V.d.picked = i; send({ t: 'pick', n: V.n, seat: i }); }
   } else { const act = b.dataset.do; if (!act || act === 'say') return; if (DO[act]) DO[act](b.dataset.role || b.dataset.pace); else deed(act); }
   draw();
 });

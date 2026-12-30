@@ -10,10 +10,18 @@ const ANSWER = {
   saul: { yes: 'Now Red knows Samuel. Keep the Medium awake, secretly.' },
 };
 
+/* What this player has learned about others, for the marks by day: { seat: 'red', 'blue', 'medium' or 'samuel' }, or nothing (docs/specs/2026-12-30-my-marks-design.md).
+ * Jesus: as it was on night 3, for good. Judas and King Saul are not on his list, so they look Blue; an accusation of Caiaphas is only for Samuel. Samuel: what he was shown, true or not. */
+export const known = (g, i) => {
+  const r = g.seats[i].role, S = seatOf(g, 'samuel'), all = r === 'jesus' && g.list ? Object.fromEntries(g.seats.map((p, k) => [k, g.list.includes(k) ? 'red' : 'blue']).filter(([k]) => k !== i))
+    : r === 'samuel' ? { ...g.looks } : r === 'saul' && g.medium ? { [g.mediumSeat]: 'medium' } : r === 'medium' && S >= 0 ? { [S]: 'samuel' } : {};
+  return Object.keys(all).length ? all : null;
+};
+
 /* o: { code, stop: [how many want to stop, of how many], stopping: this player is one of them, lost: seats without a connection (only shown by day), bots: seats that a bot plays (if it plays for somebody who left, only shown by day) } */
 export const view = (g, i, o = {}) => {
   const p = g.seats[i], r = p.role, N = g.night, name = k => g.seats[k].name, card = k => ({ name: name(k), look: g.seats[k].look }), live = awake(g).length;
-  const base = { role: r, counts: g.counts, notes: p.notes, me: i, awake: live, code: o.code || '', stop: o.stop || null, stopping: !!o.stopping };
+  const base = { role: r, counts: g.counts, notes: p.notes, me: i, awake: live, code: o.code || '', stop: o.stop || null, stopping: !!o.stopping }, marks = p.up && known(g, i), mine = marks ? { known: marks } : {};
   const wall = (more = {}, free = null) => g.seats.map((q, k) => ({ ...card(k), out: !q.up, ...(o.lost && o.lost.includes(k) ? { lost: true } : {}), ...(o.bots && o.bots.includes(k) ? { bot: true } : {}), ...(free && !free.includes(k) ? { locked: true } : {}), ...(more[k] || {}) }));
   const S = seatOf(g, 'samuel'), warning = !lastChance(g) ? '' : g.round === LAST_DAY ? 'This is the last day.' : 'If nobody falls asleep today, the game ends without a winner.';
   switch (g.step) {
@@ -28,11 +36,11 @@ export const view = (g, i, o = {}) => {
       return g.pillar != null ? ['late', { ...b, samson: name(s), text: `You take ${name(g.pillar)} with you.` }] : ['pick', { ...b, act: 'samson', players: wall({}, targets(g, i, 'samson')) }];
     }
     case 'talk': {
-      const J = r === 'jesus' && onCross(g), b = { ...base, day: g.round, players: wall(), last: g.last, warn: warning, ...(J ? { box: p.up ? 'cross' : 'crossed', boxData: { day: g.due || g.round + 3 } } : {}) };
+      const J = r === 'jesus' && onCross(g), b = { ...base, ...mine, day: g.round, players: wall(), last: g.last, warn: warning, ...(J ? { box: p.up ? 'cross' : 'crossed', boxData: { day: g.due || g.round + 3 } } : {}) };
       return p.up ? ['talk', { ...b, ready: [g.ready.length, live], mine: g.ready.includes(i) }] : ['asleep', { ...b, text: sleeper() }];
     }
     case 'vote': {
-      const V = g.vote, b = { ...base, day: g.round, players: wall(), voted: [V.done.length, live], warn: warning };
+      const V = g.vote, b = { ...base, day: g.round, players: wall(), voted: [V.done.length, live], warn: warning, ...mine };
       if (!p.up) return ['vote', { ...b, asleep: true }];
       return ['vote', { ...b, picked: V.on[i] ?? null, waiting: V.done.includes(i) ? live - V.done.length : 0, cross: onCross(g) && r === 'jesus' }];
     }
@@ -58,7 +66,7 @@ export const view = (g, i, o = {}) => {
     if (r === 'peter' && p.up) return N.guard == null ? pick('peter') : idle(`You guard ${name(N.guard)} tonight.`);
     if (r === 'samuel' && p.up) return !N.check ? pick('samuel', { note: p.notes.slice(-3).join(' ') }) : !N.shut.includes(i) ? pick('samuel', { passage: '', picked: N.check.target, result: N.check.result }) : idle(`${name(N.check.target)} looked ${N.check.result === 'red' ? 'Red' : 'Blue'}.`);
     if (r === 'jesus' && !p.up && g.due === g.round) { const can = targets(g, i, 'wake'); return !can.length ? idle('Tomorrow you rise.') : N.wake != null ? idle(`Tomorrow you rise. You want to wake ${name(N.wake)}.`) : ['pick', { ...b, act: 'wake', passage: verse, players: wall(Object.fromEntries(can.map(k => [k, { open: true }])), can) }]; }
-    if (r === 'jesus' && p.up && g.round === 3 && !N.shut.includes(i)) return ['sees', { ...b, samuel: S < 0 ? '' : name(S), red: g.list.map(name), players: wall({ ...(S < 0 ? {} : { [S]: { camp: 'blue', tag: 'eye' } }), ...Object.fromEntries(g.list.map(k => [k, { camp: 'red', tag: 'down' }])) }) }];
+    if (r === 'jesus' && p.up && g.round === 3 && !N.shut.includes(i)) return ['sees', { ...b, red: g.list.map(name), players: wall(Object.fromEntries(Object.entries(marks).map(([k, c]) => [k, { camp: c, tag: c === 'red' ? 'down' : 'up' }]))) }];
     return idle(r === 'jesus' && !p.up && g.due ? `You are asleep, and rise on day ${g.due}.` : '');
   }
 

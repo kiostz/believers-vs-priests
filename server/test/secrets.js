@@ -27,7 +27,7 @@ const CHANGES = {
   'two of the same side swap cards': g => {
     const a = any(seats(g)), all = seats(g).filter(k => k !== a && side(g, k) === side(g, a) && g.seats[k].role !== g.seats[a].role && g.seats[k].up === g.seats[a].up); if (!all.length) return null;
     const b = any(all), h = copy(g), S = seatOf(g, 'samuel'), may = [a, b]; h.seats[a].role = g.seats[b].role; h.seats[b].role = g.seats[a].role;
-    if (S === a || S === b) { if (g.step === 'night') { if (g.medium) may.push(...g.night.pack); if (g.round === 3) may.push(seatOf(g, 'jesus')); } if (g.step === 'answer') may.push(g.night.vision); }
+    if (S === a || S === b) { if (g.medium) may.push(g.mediumSeat); if (g.step === 'night' && g.medium) may.push(...g.night.pack); if (g.step === 'answer') may.push(g.night.vision); }
     return [h, may];
   },
   'whom Peter guards': g => { if (!NIGHT.includes(g.step)) return null; const h = copy(g); h.night.guard = chance(30) ? null : any(seats(g)); return [h, [seatOf(g, 'peter'), ...mover(g, h)]]; },
@@ -41,7 +41,9 @@ const CHANGES = {
   'who is attacked': g => { if (!['late', 'event', 'answer'].includes(g.step)) return null; const h = copy(g); h.night.hit = any([null, ...awake(g)]); return [h, mover(g, h)]; },
   'the stones and who has locked': g => { if (g.step !== 'night' || !g.night.pack.length) return null; const h = copy(g), N = h.night; N.stones = {}; N.marks = {}; for (const k of N.pack) { const t = any(awake(g)); N.stones[k] = t; N.marks[t] = { n: 1, at: k }; } N.locked = N.pack.filter(() => chance(50)); return [h, N.pack]; },
   'whether Nicodemus is converted': g => { const C = seatOf(g, 'nicodemus'); if (C < 0 || g.step === 'news') return null; const h = copy(g); h.converted = g.converted ? 0 : g.round; return [h, [C]]; },
-  'who is the Medium': g => { const all = seats(g).filter(k => g.seats[k].role === 'priest'); if (!g.medium || !all.length) return null; const h = copy(g), b = any(all); h.seats[g.mediumSeat].role = 'priest'; h.seats[b].role = 'medium'; h.mediumSeat = b; return [h, [b, g.mediumSeat]]; },
+  'who is the Medium': g => { const all = seats(g).filter(k => g.seats[k].role === 'priest'); if (!g.medium || !all.length) return null; const h = copy(g), b = any(all); h.seats[g.mediumSeat].role = 'priest'; h.seats[b].role = 'medium'; h.mediumSeat = b; return [h, [b, g.mediumSeat, seatOf(g, 'saul')]]; },
+  'what Samuel was told': g => { if (seatOf(g, 'samuel') < 0) return null; const h = copy(g); h.looks = Object.fromEntries(seats(g).filter(() => chance(40)).map(k => [k, any(['red', 'blue'])])); return [h, [seatOf(g, 'samuel')]]; },
+  'the list of Jesus': g => { if (!g.list || seatOf(g, 'jesus') < 0) return null; const h = copy(g); h.list = seats(g).filter(() => chance(30)); return [h, [seatOf(g, 'jesus')]]; },
   'whether the kiss has hit': g => { const J = seatOf(g, 'jesus'); if (J < 0 || g.step === 'news') return null; const h = copy(g); h.cross = g.cross === g.round ? 0 : g.round; return [h, g.step === 'talk' || g.step === 'vote' ? [J] : []]; },
   'when Jesus rises': g => { const J = seatOf(g, 'jesus'); if (J < 0 || g.seats[J].up || g.step === 'news') return null; const h = copy(g); h.due = g.due ? 0 : g.round + 2; return [h, [J]]; },
   'whom Jesus wants to wake': g => { if (!NIGHT.includes(g.step)) return null; const h = copy(g); h.night.wake = any(seats(g)); return [h, [seatOf(g, 'jesus')]]; },
@@ -60,10 +62,11 @@ const read = (g, i) => {
   if (role !== r) fault('a wrong card', at); if (json(notes) !== json(g.seats[i].notes)) fault('notes that are not on the own card (or missing ones)', at); if (json(counts) !== json(g.counts)) fault('the numbers of the roles change', at);
   if (event && event !== g.night.ev.role) fault('a wrong event', at); if (skill && skill !== r) fault('a skill of somebody else is asked for', at); if (samson && g.step !== 'samson' && g.step !== 'news') fault('Samson is named', at);
   for (const [w] of text.matchAll(ROLE)) {
-    const x = w.toLowerCase(), ok = x === r || (x === 'samson' && g.step === 'news') || (x === 'priest' && pack) || (x === 'samuel' && (eyes || vision)) || (x === 'medium' && (vision || r === 'saul')) || (r === 'judas' && pack);
+    const x = w.toLowerCase(), ok = x === r || (x === 'samson' && g.step === 'news') || (x === 'priest' && pack) || (x === 'samuel' && (vision || r === 'medium')) || (x === 'medium' && (vision || r === 'saul')) || (r === 'judas' && pack);
     if (!ok) fault(`the word ${x} is on the phone of ${at}`, text.slice(0, 300));
   }
   if (/"(camp|tag)":/.test(text) && !pack && !eyes && !vision) fault(`sides are marked on the phone of ${at}`, text.slice(0, 300));
+  if (d.known && (!g.seats[i].up || !['talk', 'vote'].includes(g.step) || !['jesus', 'samuel', 'saul', 'medium'].includes(r))) fault(`marks on the phone of ${at}`, json(d.known));
   g.seats.forEach((q, k) => { if (k === i) return; if (text.includes('code of ' + k + '"')) fault('a seat code of somebody else', at); for (const t of q.notes) if (!g.seats[i].notes.some(x => x.includes(t)) && json(d).includes(json(t).slice(1, -1))) fault(`notes of somebody else on the phone of ${at}`, t); });
   for (const key of ['risen', 'fallen']) if (d[key] && d[key].length > 1) { note(key + ' with two names'); const a = d[key].map(p => p.name); if (json(a) !== json([...a].sort())) fault(`"${key}": the names are not in alphabetical order, Jesus always comes first`, `step ${g.step}, day ${g.round}: ${a.join(', ')}; Jesus is ${g.seats[seatOf(g, 'jesus')].name}`); }
 };

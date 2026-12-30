@@ -126,7 +126,7 @@ const sample = n => {
     talk: { ...talk, players: wall('day2', { Priya: { speaking: true } }), speaker: id('Priya'), said: '0:23', next: ['Tom'], hand: false },
     speak: { ...talk, lamp: .4, left: '2:12', players: wall('day2'), floorLeft: '0:38', live: false, muted: false },
     vote: { day: 2, lamp: .3, left: '0:12', awake: left('day2'), players: wall('day2'), picked: id('Ben'), voted: big ? [22, 24] : [8, 10] },
-    sees: { night: 3, lamp: .6, left: '0:18', awake: left('night3'), players: wall('night3', { Kelly: { camp: 'blue', tag: 'eye' }, ...glow(seen, { camp: 'red', tag: 'down' }) }), samuel: 'Kelly', red: seen },
+    sees: { night: 3, lamp: .6, left: '0:18', awake: left('night3'), players: wall('night3', { ...glow(all.map(p => p.name).filter(x => x !== 'Mei'), { camp: 'blue', tag: 'up' }), ...glow(seen, { camp: 'red', tag: 'down' }) }), red: seen },
     save: { night: 3, lamp: .5, left: '0:15', awake: left('night3'), target: PEOPLE[id('Amara')] },
     asleep: { ...talk, players: wall('day2'), me: id('Victor'), chat: chat.slice(0, 5) },
     event: { night: 7, lamp: .6, left: '0:14', awake: left('night7'), event: 'nicodemus' },
@@ -137,7 +137,7 @@ const sample = n => {
     desk: { ...talk, players: wall('day2', { Priya: { speaking: true } }), speaker: id('Priya'), said: '0:23', next: ['Tom'], hand: false },
   };
   const mine = { idle: 'believer', guard: 'peter', skill: 'nicodemus', visit: 'nicodemus', priests: 'priest', save: 'jesus', wake: 'jesus', sees: 'jesus', asleep: 'believer' }, and = a => a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
-  const notes = { samuel: ['Night 1: Leo looked Blue.', 'Night 2: Ben looked Red.'], jesus: [`Night 3: Kelly is Samuel. ${and(seen)} are Red.`], priest: [`The priests are you${and(['', ...priests.slice(1)])}.`] };
+  const notes = { samuel: ['Night 1: Leo looked Blue.', 'Night 2: Ben looked Red.'], jesus: [`Night 3: ${and(seen)} are Red.`], priest: [`The priests are you${and(['', ...priests.slice(1)])}.`] };
   for (const k in views) if (!['enter', 'room', 'roles', 'end'].includes(k)) { const role = mine[k] || 'samuel'; Object.assign(views[k], { role, counts: count(all), code: 'K7Q4MX', notes: k === 'role' || k === 'sees' ? [] : notes[role] }); }
   return views;
 };
@@ -156,7 +156,7 @@ const ABOUT = {
   asleep: ['Asleep', 'As Victor sees it at the same moment. Sleepers follow along but learn no secrets, because Jesus may wake them again.'],
   speak: ['Your turn to speak', 'The microphone opens only when you press the button, and closes when your turn is over.'],
   vote: ['Vote', 'Votes stay hidden until everyone is done. Then they drop as stones, all at once. Press Done to see it.'],
-  sees: ['Night 3: Jesus sees', 'As Mei sees it, from your script: who is Samuel and who is Red, but never Judas.'],
+  sees: ['Night 3: Jesus sees', 'As Mei sees it: who is Red and who is Blue. Judas and King Saul look Blue.'],
   save: ['Jesus is asked', 'From night 3, if the attack would succeed. Saying yes means falling asleep tonight and rising on the third day.'],
   wake: ['Jesus chooses', 'As Mei sees it, the night before rising. Whoever Jesus knows to be Red cannot be chosen.'],
   rise: ['The third day', 'Jesus rises and wakes one Blue player with him.'],

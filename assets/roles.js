@@ -6,7 +6,7 @@ const ROLES = {
   jesus: {
     name: 'Jesus', title: 'Saviour', skill: 'skill used at will', camp: 'blue',
     text: [
-      ['Omniscience (night 3, if you are awake)', 'You are shown who Samuel is and who is Red. Judas stays hidden.'],
+      ['Omniscience (night 3, if you are awake)', 'You are shown who is Red and who is Blue. Judas and King Saul look Blue.'],
       ['Sacrifice (from night 3)', 'Each night you may take the priests’ attack yourself and fall asleep in the target’s place. Before that, “my time has not yet come”.'],
       ['Three-day promise', 'If you fall asleep by sacrifice, by Judas’s kiss (the cross) or by the vote, you rise 3 days later and wake one sleeping Blue player with you. Everyone sees who is back, but is not told which one is Jesus. Rising does not win the game by itself.'],
     ],

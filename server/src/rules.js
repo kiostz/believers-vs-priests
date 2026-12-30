@@ -76,7 +76,7 @@ export const deal = (people, counts, rnd, minutes = 5, times, fixed = []) => {
   const g = {
     v: 1, n: 0, round: 1, minutes, pace: pace({ pace: times }), counts: { ...counts }, told: [], todo: [],
     seats: people.map((p, i) => ({ name: p.name, look: p.look, role: fixed[i] || deck.shift(), up: true, at: 0, notes: [] })),
-    used: {}, accused: [], converted: 0, medium: 0, mediumSeat: null, cross: 0, due: 0, shield: 0, guarded: null, list: null,
+    used: {}, accused: [], converted: 0, medium: 0, mediumSeat: null, looks: {}, cross: 0, due: 0, shield: 0, guarded: null, list: null,
     quiet: 0, moved: false, evening: false, night: null, news: null, falling: null, vote: null, tally: null, end: null,
   };
   begin(g, 'cards', TIMES.cards); return g;
@@ -88,8 +88,7 @@ const night = g => {
   g.night = { was: g.seats.map(p => !p.up), pack: pack.length ? pack : up(g, J) ? [J] : [], stones: {}, marks: {}, seq: 0, locked: [], guard: null, check: null, wake: null, shut: [], hit: null, save: null, use: {}, queue: [], ev: null, vision: null };
   if (g.round === 3 && up(g, M)) { // Omniscience
     g.list = g.seats.map((p, i) => i).filter(i => side(g, i) === 'red' && i !== J);
-    const S = seatOf(g, 'samuel');
-    note(g, M, `Night 3: ${S < 0 ? '' : `${name(g, S)} is Samuel. `}${g.list.length ? `${list(g.list.map(i => name(g, i)))} ${g.list.length > 1 ? 'are' : 'is'} Red.` : 'Nobody on your list is Red.'}`);
+    note(g, M, `Night 3: ${g.list.length ? `${list(g.list.map(i => name(g, i)))} ${g.list.length > 1 ? 'are' : 'is'} Red.` : 'Nobody looks Red.'}`);
   }
   return begin(g, 'night', pace(g).choose + (g.round === 1 || (g.round === 3 && g.counts.jesus) ? TIMES.verse : 0));
 };
@@ -235,7 +234,7 @@ export const act = (g, i, a) => {
       }
       if (a.do !== 'act') return false;
       if (r === 'peter' && on && N.guard == null && right(g, i, 'peter', k)) { N.guard = k; note(g, i, `Night ${g.round}: you guarded ${name(g, k)}.`); return true; }
-      if (r === 'samuel' && on && !N.check && right(g, i, 'samuel', k)) { N.check = { target: k, result: look(g, k) }; note(g, i, `Night ${g.round}: ${name(g, k)} looked ${N.check.result === 'red' ? 'Red' : 'Blue'}.`); return true; }
+      if (r === 'samuel' && on && !N.check && right(g, i, 'samuel', k)) { N.check = { target: k, result: look(g, k) }; (g.looks = g.looks || {})[k] = N.check.result; note(g, i, `Night ${g.round}: ${name(g, k)} looked ${N.check.result === 'red' ? 'Red' : 'Blue'}.`); return true; }
       if (r === 'jesus' && !on && g.due === g.round && N.wake == null && right(g, i, 'wake', k)) { N.wake = k; return true; }
       return false;
     case 'late':

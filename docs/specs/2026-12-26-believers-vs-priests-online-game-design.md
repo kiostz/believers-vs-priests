@@ -276,7 +276,7 @@ Before night 1 everybody sees which roles are in the game and how many of each, 
   3. Red when this night began (also the Medium, also Nicodemus if not converted): Red.
   4. Everybody else, King Saul too ★12: Blue.
 - An accusation waits until Samuel next checks that player, even if Caiaphas is asleep by then. That one check uses it up, whatever it showed ★32.
-- **Jesus on night 3**, if awake, sees who Samuel is, if Samuel is in this game, and who is Red at that moment: Priests, Caiaphas, the Medium, and Nicodemus if not converted, awake or asleep, in seat order and without roles. Judas is never on the list; the screen says so if Judas is in the game. King Saul is not on it and is not mentioned. If Jesus is asleep on night 3, the list is not shown later ★16.
+- **Jesus on night 3**, if awake, sees everybody else as Red or Blue, without roles. Red are at that moment: Priests, Caiaphas, the Medium, and Nicodemus if not converted, awake or asleep. Everybody else looks Blue, also Judas and King Saul; the screen says so if they are in the game. An accusation by Caiaphas does not fool him. He is not told who Samuel is (the owner's decision of 30 December 2026, unlike the printed card). If Jesus is asleep on night 3, the list is not shown later ★16. By day he can light these colours up again: [My marks](2026-12-30-my-marks-design.md).
 - **Jesus on the night before rising** chooses which sleeping Blue player to wake (7.5).
 
 **The end of the night.** One step with two kinds of questions, asked at the same time:
@@ -355,7 +355,7 @@ At the end every role is shown, and one line each for Jesus, King Saul and Nicod
 | Each player | their own card, their own answers and notes, their own seat code |
 | Attackers | each other without roles, their stones, their messages, and Samuel once the Medium has come |
 | Judas as the only attacker | also that no other attacker is awake |
-| Jesus | the list on night 3; the name of the one who can be saved; the cross; when Jesus rises |
+| Jesus | who is Red and who is Blue, as on night 3; the name of the one who can be saved; the cross; when Jesus rises |
 | Sleepers | what everybody knows, and what they knew before. Jesus also gets the choice of the companion |
 | A key holder who has set cards | in the room, which cards they set for whom. In the game nothing reminds them, and nobody else is told |
 | The spectator | everything: all cards, all choices, the whispers. They cannot act, vote or write |
@@ -365,7 +365,7 @@ Nobody is told that they were checked, guarded, saved, accused or visited.
 
 What players can work out, and that is accepted: everybody can tell who Jesus is after the cross, and nearly always when Jesus rises, by counting three days back. The attackers can tell when somebody else falls asleep than the one they attacked. Jesus can tell from who wakes whether the chosen companion was Blue, and from the length of the list whether Nicodemus is already converted.
 
-Whatever a player learns in secret is also written on their own card as a note ("Night 2: Ben looked Red"), so nobody has to remember it, and a reload loses nothing.
+Whatever a player learns in secret is also written on their own card as a note ("Night 2: Ben looked Red"), so nobody has to remember it, and a reload loses nothing. In the talk and the vote a switch lights it up on the windows: [My marks](2026-12-30-my-marks-design.md).
 
 ## 8. The room, and coming back
 
@@ -412,7 +412,7 @@ Whatever a player learns in secret is also written on their own card as a note (
 
 The server sends each phone the name of a screen and its data, in the shape `assets/screens.js` already takes. So there is one place that decides what a player may know, and it is not on the phone.
 
-The page itself keeps only: what is chosen but not yet sent; whether the card is open, and in the Cards step turned over; which passage or small window has been closed; name and look at the door; the Roles page; the letters; the ticking clock. A new view of the same step changes none of this. A new step closes the card, the passage and the small windows, and forgets what was chosen but not sent.
+The page itself keeps only: what is chosen but not yet sent; whether the card is open, and in the Cards step turned over; which passage or small window has been closed; name and look at the door; the Roles page; the letters; the ticking clock; the switch and the guesses of [My marks](2026-12-30-my-marks-design.md). A new view of the same step changes none of this. A new step closes the card, the passage and the small windows, and forgets what was chosen but not sent.
 
 Phone to server, as JSON, at most 2 KB each:
 
@@ -522,12 +522,13 @@ The mockup stays as it is, apart from these additions. They follow its look and 
 | `idle`, `late` | For sleepers: "You are asleep. You can follow, but not act.", for Jesus due to rise with the day. `late` when all special skills are used up: "The night is almost over." |
 | `priests` | The hood means "attacks with you", also for Caiaphas and the Medium. The whisper starts empty every night with a note that names all awake attackers. "When time runs out, your stone counts." After all have locked: "The attack is on Kelly." One attacker alone: "Priest, open your eyes. Who will you attack?" Judas alone: "Judas, all the priests are asleep. The attack is yours now." The mark on Samuel once the Medium has come |
 | `pick` | Whom Jesus wakes: "If they are not Blue, or if time runs out, the Blue player who has slept longest comes back with you. If no Blue player is asleep, you come back alone."; if nobody can be chosen, `idle` with "Tomorrow you rise." Samson: the bar of the day, dawn colours in the morning and dusk colours in the evening. King Saul after the Medium has come: "The Medium is already here. This is only for show." Samuel, King Saul: their earlier answers as a note |
-| `sees` | Jesus's list already has the passage at its top, so nothing lies on top of it. Without Samuel in the game that sentence is missing |
+| `sees` | Jesus's list already has the passage at its top, so nothing lies on top of it. Every other window is lit red or blue, with a thumb |
 | `save` | "The attackers will then know who you are." |
 | `late`, Samson's version | The bar shows the day, the heading is "Samson falls", the line "Marco is Samson and may take one player along"; dawn or dusk colours; not "The end of the night" and not "You cannot see who it is" |
 | `morning` | An evening version. The last sentence says what really comes next, and is missing when Samson chooses, somebody wakes or the game ends. "Samson takes nobody along." "1 lamp is burning." After two quiet rounds: "If nobody falls asleep or wakes by this evening, the game ends without a winner." |
 | `rise` | The new passage of the third day ★15 |
 | `talk`, `desk` | Without voice: no speaker, no hand. In that place "4 of 10 are ready to vote" and the button "Ready to vote", then "You are ready". When the clock has dropped, also on `asleep`: "Last words. The vote is about to start." |
+| `talk`, `desk`, `vote` | The button "My marks" for everybody who is awake: [My marks](2026-12-30-my-marks-design.md) |
 | `vote` | Nothing chosen: "You have not chosen yet. Without a choice your vote does not count.", and Done is off. "Nobody" looks pressed when chosen. Sleepers: no buttons, and why. Jesus on the cross: "You are on the cross. Your vote does not count today.", and only Done. Waiting: "Votes drop when everyone is done or time runs out." Most votes for nobody. The warning of 7.7 |
 | `asleep` | The last sentence depends only on the own card and the roles in the game. Jesus due to rise: "You rise on day 6." Jesus otherwise: "This time you stay asleep." Another Blue player in a game with Jesus: "Stay close: someone may wake you." Everybody else: "Stay and see how it ends." |
 | `end` | The reason in one sentence and the lines of 7.7. If your side won but your own condition was not met: "Blue wins. Your own mission was not reached: Nicodemus stayed Red." instead of "You lose". No winner; game stopped |
