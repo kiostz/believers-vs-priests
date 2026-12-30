@@ -45,7 +45,7 @@ const ON = {
   view: m => {
     const first = !open, was = V; open = true; tries = 0; trouble = ''; skew = first ? m.now - Date.now() : Math.max(skew, m.now - Date.now()); // a view that comes late must not give more time
     if (!was || was.n !== m.n || was.s === 'end' !== (m.s === 'end')) { clearTimeout(L.t); L = {}; if (was && was.s === 'priests') { const f = el.querySelector('.compose input'); if (f) f.value = ''; sent = ''; } /* a half-typed whisper must never stand in the open talk */ if (m.s === 'morning' || m.s === 'rise') flicker(); }
-    V = m; if (m.s !== 'room') P = {}; if (m.s !== 'priests') whisper = []; // never into another night, or into another game
+    V = m; if (m.s !== 'room') P = {}; if (m.s !== 'priests' && !(m.s === 'watch' && m.d.whispers)) whisper = []; // never into another night, or into another game
     if (was && was.s === 'enter' && m.s === 'enter' && !was.d.playing !== !m.d.playing) D.problem = ''; // it belongs to the game that is over
     if (m.s === 'room' || m.n) { inside = true; D.problem = ''; if (m.s === 'room' && !store.get('how')) { store.set('how', '1'); L.box = 'how'; } }
     if (first && m.s === 'enter' && !m.d.member && inside && !m.d.playing) { inside = false; enter(); } // this phone was off the list for a while: it walks in again by itself
@@ -71,14 +71,15 @@ const draw = () => {
   if (V && V.n) { v.lamp = V.len ? left() / V.len : 0; v.left = V.ends ? clock(left()) : ''; }
   if (s === 'room' && P.door) { s = 'enter'; v = { member: true, inside: v.players.length, box: v.box, boxData: v.boxData }; }
   if (s === 'enter') Object.assign(v, { name: D.name, look: D.look, problem: D.problem, trouble, hint: chatApp ? 'Better open this page in Safari or Chrome, so that you do not lose your seat.' : '' });
-  if (s === 'room' && P.roles) { const guest = v.me === v.host ? '' : v.players[v.host].name; s = 'roles'; v = { ...v, n: Math.max(SCREENS.LEAST, v.players.length), guest, counts: P.counts || v.counts }; }
+  if (s === 'room' && P.roles) { const guest = v.me === v.host ? '' : v.players[v.host].name; s = 'roles'; v = { ...v, n: Math.max(SCREENS.LEAST, v.plays), guest, counts: P.counts || v.counts }; }
   if (s === 'room') v.copied = P.copied;
   if (s === 'role') { v.back = !L.face; v.seen = L.seen || v.ready; }
   if (s === 'pick' && !v.result) v.picked = L.picked;
   if (v.passage && (L.opened || v.result)) v.passage = '';
   if (s === 'morning' || s === 'rise') v.still = L.still;
-  if (s === 'priests') v.chat = [{ note: v.intro, icon: 'hood' }, ...whisper]; else if (s === 'talk' || s === 'asleep') v.chat = talk;
+  if (s === 'watch') v.chat = v.whispers ? whisper : talk; else if (s === 'priests') v.chat = [{ note: v.intro, icon: 'hood' }, ...whisper]; else if (s === 'talk' || s === 'asleep') v.chat = talk;
   if (v.chat && L.slow) v.chat = [...v.chat, { note: 'One moment. That was very fast.', icon: 'lamp' }];
+  if (s === 'room' && CARDS.includes(L.box)) { const d = v.me === v.host && about(L.data.name); if (d) L.data = d; else L.box = ''; } // the list, the cards or the key may have moved
   v.peek = L.peek; if (v.box && L.closed === v.box) v.box = ''; if (L.box && !v.box) { v.box = L.box; v.boxData = L.data; } // a question of the referee comes first
   if (old) v.box = 'old'; else if (away) v.box = 'moved'; else if (V && !open) v.box = 'lost';
   const wide = s === 'talk' && innerWidth >= 1000; if (wide) s = 'desk'; el.classList.toggle('wide', wide);
@@ -99,7 +100,10 @@ const deed = (act, more) => send({ t: 'do', do: act, n: V.n, ...more });
 const enter = () => { const f = el.querySelector('input[name=name]'); if (f) D.name = f.value; store.set('name', D.name); store.set('look', D.look); if (!D.name.trim()) { D.problem = 'empty'; draw(); return; } if (V && V.s === 'room') P = {}; if (!send({ t: 'enter', name: D.name, look: D.look })) inside = true; /* not connected yet: it walks in by itself */ };
 const mix = f => { const c = { ...(P.counts || V.d.counts) }; f(c); P.counts = c; send({ t: 'mix', counts: c }); clearTimeout(P.t); P.t = setTimeout(() => { P.counts = null; draw(); }, 1500); };
 const pace = (what, way) => send({ t: 'pace', what, seconds: V.d.pace[what] + way * (what === 'done' ? 1 : 5) });
+const CARDS = ['guest', 'own', 'cards'];
+const about = name => { const p = V.d.players.find(x => x.name === name); if (!p) return null; const has = {}; for (const x of V.d.players) if (x.set && x !== p) (has[x.set] = has[x.set] || []).push(x.name); return { ...p, me: V.d.players[V.d.me] === p, counts: V.d.counts, has }; }; // what the small windows of the key holder say about one player
 const guest = () => ({ seat: V.d.players.findIndex(p => p.name === L.data.name), name: L.data.name }); // the list may have moved since the window was tapped
+const door = i => { L.box = ''; P = { door: true }; D.problem = ''; D.name = V.d.players[i].name; D.look = V.d.players[i].look; };
 const DO = {
   letters: () => { const k = UI.LETTERS[(UI.LETTERS.indexOf(store.get('letters') || 'pixel') + 1) % 3]; store.set('letters', k); UI.letters(k); },
   look: () => { const f = el.querySelector('input[name=name]'); if (f) D.name = f.value; D.look = (D.look + 1) % Art.FOLK.length; },
@@ -116,13 +120,15 @@ const DO = {
   act: () => { if (L.picked != null) deed('act', { seat: L.picked }); },
   code: () => { L.peek = false; L.box = 'code'; L.data = { code: V.d.code }; }, askstop: () => { L.peek = false; L.box = 'askstop'; }, stop: () => { L.box = ''; L.peek = false; deed('stop'); },
   give: () => { L.box = ''; deed('give', guest()); }, kick: () => { L.box = ''; deed('kick', guest()); },
+  cards: () => { L.box = 'cards'; }, choose: r => { L.box = ''; deed('set', { ...guest(), role: r }); }, bychance: () => { L.box = ''; deed('set', { ...guest(), role: '' }); },
+  watch: () => { L.box = ''; deed('watch', { on: true }); }, join: () => { L.box = ''; deed('watch', { on: false }); }, door: () => door(V.d.me),
   done: () => { if (P.roles) P = {}; else deed('done'); },
   replay: () => { deed('replay'); }, playhere: () => { away = false; since = Date.now(); connect(); },
 };
 el.addEventListener('click', e => {
   stay(); const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.matches('.win[data-i]')) {
-    const i = +b.dataset.i; if (V.s === 'room') { if (i === V.d.me) { P = { door: true }; D.problem = ''; D.name = V.d.players[i].name; D.look = V.d.players[i].look; } else if (V.d.me === V.d.host) { L.box = 'guest'; L.data = { name: V.d.players[i].name, out: V.d.players[i].out, bot: V.d.players[i].bot }; } }
+    const i = +b.dataset.i; if (V.s === 'room') { const key = V.d.me === V.d.host; if (key) { L.box = i === V.d.me ? 'own' : 'guest'; L.data = about(V.d.players[i].name); } else if (i === V.d.me) door(i); }
     else if (V.s === 'pick') L.picked = i; else if (V.s === 'priests' || V.s === 'vote') { V.d.picked = i; send({ t: 'pick', n: V.n, seat: i }); }
   } else { const act = b.dataset.do; if (!act || act === 'say') return; if (DO[act]) DO[act](b.dataset.role || b.dataset.pace); else deed(act); }
   draw();

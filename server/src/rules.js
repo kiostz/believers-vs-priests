@@ -68,12 +68,14 @@ export const targets = (g, i, act) => {
 /* ---------- the steps ---------- */
 const begin = (g, step, len) => { g.step = step; g.len = len; g.n++; g.ready = []; g.last = false; return true; };
 
-export const deal = (people, counts, rnd, minutes = 5, times) => {
+/* fixed: the roles that the key holder has set, by seat; the other seats get the rest of the deck by chance. */
+export const deal = (people, counts, rnd, minutes = 5, times, fixed = []) => {
   const deck = DECK.flatMap(r => Array(counts[r] || 0).fill(r));
+  for (const r of fixed) if (r) deck.splice(deck.indexOf(r), 1);
   for (let i = deck.length - 1; i > 0; i--) { const j = rnd(i + 1); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   const g = {
     v: 1, n: 0, round: 1, minutes, pace: pace({ pace: times }), counts: { ...counts }, told: [], todo: [],
-    seats: people.map((p, i) => ({ name: p.name, look: p.look, role: deck[i], up: true, at: 0, notes: [] })),
+    seats: people.map((p, i) => ({ name: p.name, look: p.look, role: fixed[i] || deck.shift(), up: true, at: 0, notes: [] })),
     used: {}, accused: [], converted: 0, medium: 0, mediumSeat: null, cross: 0, due: 0, shield: 0, guarded: null, list: null,
     quiet: 0, moved: false, evening: false, night: null, news: null, falling: null, vote: null, tally: null, end: null,
   };

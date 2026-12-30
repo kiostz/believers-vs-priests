@@ -9,7 +9,7 @@ Extends the [game's design](2026-12-26-believers-vs-priests-online-game-design.m
 - Fewer than 6 friends can play, because bots take the empty seats.
 - When somebody leaves a running game, their seat goes on playing.
 
-Not included: clever bots, AI that writes its own chat, difficulty levels, choosing a bot's name or role, games without people.
+Not included: clever bots, AI that writes its own chat, difficulty levels, choosing a bot's name, games without people.
 
 ## 2. Decisions
 
@@ -26,7 +26,7 @@ Not included: clever bots, AI that writes its own chat, difficulty levels, choos
 
 - Only the key holder sees "Add a bot". Each tap adds one bot with a free name from a fixed list and a random look. The button is off at 27 players and while "Are you there?" is running.
 - Bots count as players: for the 6 needed to start, for the 27 at most, and for the mix of roles.
-- Tapping a bot's window offers only "Send out of the room" and "Cancel". A bot never gets the key.
+- Tapping a bot's window offers "Choose a card" ([setting cards](2026-12-30-set-cards-design.md)), "Send out of the room" and "Cancel". A bot never gets the key.
 - If the room is full and a person walks in, the bot that was added last leaves. If there is no bot, the room is full as today.
 - Bots answer "Are you there?" at once. They stay for the next game.
 - If the last person is off the list, the bots leave too.

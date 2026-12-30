@@ -98,16 +98,16 @@ Goals:
 
 1. 6 to 27 people play a whole game from one link, on phones or computers, without installing anything and without accounts.
 2. The rules are those of the cards and the script. Where the two differ, the newer cards win: Jesus can save and Judas can kiss only from night 3, and Judas is not on Jesus's list. The one exception is the owner's own decision: the list comes on night 3, as in the script.
-3. No player can find out a secret from the page, from the messages it receives, or from how long something takes. Section 7.8 says what everybody can work out by thinking, and that this is accepted.
+3. No player can find out a secret from the page, from the messages it receives, or from how long something takes. Section 7.8 says what everybody can work out by thinking, and that this is accepted. Two exceptions, by the owner's decision: a key holder who [sets cards](2026-12-30-set-cards-design.md) knows these cards, also when playing, and the spectator knows everything.
 4. A locked phone, a reload or a lost connection never costs anybody their seat and never stops the game.
 5. It is free: no paid service, no credit card.
 6. It looks like the mockup, because it uses the same files.
 
-Not in the first version: voice (section 11), more than one room, a password, accounts, scores, watching without a seat, other languages for the game's own words, sounds and music, computer players, a button to leave a game. The game is made for people who are not sitting next to each other. Side by side it works too, but a neighbour can see your screen.
+Not in the first version: voice (section 11), more than one room, a password, accounts, scores, other languages for the game's own words, sounds and music, computer players, a button to leave a game. The game is made for people who are not sitting next to each other. Side by side it works too, but a neighbour can see your screen.
 
 It would be a failure, even if everything runs, if:
 
-- anybody can learn a role they should not know, including the person who starts the game;
+- anybody can learn a role they should not know, including the person who starts the game (except for the cards this person has set, and for the spectator);
 - the evening depends on one phone, or on the owner's computer being on;
 - new players need somebody to explain what to do;
 - it treats the characters without respect. Players "fall asleep" and "wake"; nobody dies.
@@ -357,6 +357,8 @@ At the end every role is shown, and one line each for Jesus, King Saul and Nicod
 | Judas as the only attacker | also that no other attacker is awake |
 | Jesus | the list on night 3; the name of the one who can be saved; the cross; when Jesus rises |
 | Sleepers | what everybody knows, and what they knew before. Jesus also gets the choice of the companion |
+| A key holder who has set cards | in the room, which cards they set for whom. In the game nothing reminds them, and nobody else is told |
+| The spectator | everything: all cards, all choices, the whispers. They cannot act, vote or write |
 | Somebody at the door | whether a game is going on, which day it is, how many of how many are awake; otherwise how many are inside; whether a name is free |
 
 Nobody is told that they were checked, guarded, saved, accused or visited.
@@ -372,9 +374,9 @@ Whatever a player learns in secret is also written on their own card as a note (
 - **Name and look** can be changed until the cards are dealt. The place in the list and the key stay.
 - **Being away.** Whoever locks the phone or looks at another app stays on the list for 2 minutes, with a dark window and the word "away". After that they are off the list, and walk in again by themselves when the phone comes back, if the page is still open.
 - **Sending somebody out.** In the room, the key holder taps a window, also a dark one, and chooses "Send out of the room" ([mockup](../mockups/send-out-of-the-room.html)). The other phone goes back to the door and says why. It can walk in again, but not by itself. During a game nobody can be sent out.
-- **The key** ★20 belongs to whoever came in first. The holder can give it to somebody else by tapping their window. Everybody else has a button "Ask for the key": the holder then has 20 seconds to answer "Keep it"; without an answer the key moves to the one who asked. This can happen once a minute. If the holder is off the list, the key goes to whoever has been inside longest. The key only matters in the room; during a game nobody has special rights.
+- **The key** ★20 belongs to whoever came in first. The holder can give it to somebody else by tapping their window. Everybody else has a button "Ask for the key": the holder then has 20 seconds to answer "Keep it"; without an answer the key moves to the one who asked. This can happen once a minute. If the holder is off the list, the key goes to whoever has been inside longest. The key only matters in the room; during a game nobody has special rights, except that a key holder who chose to be the spectator watches. When the key moves, set cards and "Spectator" are forgotten.
 - **Start** ★21 first asks every phone in the room "Are you there?". When all have tapped "I am here", the cards are dealt. If somebody has not after 20 seconds, the key holder sees who it is and chooses "Start without Ben", or "Wait", which asks for another 20 seconds. If the key holder does not choose within 20 seconds, or if fewer than 6 have tapped, everybody is back in the room and nothing has started. Whoever has not tapped gets no card and keeps their place for the next game. The number of cards adapts as in 7.3.
-- **The deal.** Seats are given out in the order of the list, cards by chance. Then the door is closed. Whoever comes later reads that a game is going on, which day it is and how many are awake ★23. When the game ends, the door opens by itself.
+- **The deal.** Seats are given out in the order of the list, cards by chance, except for [cards that the key holder has set](2026-12-30-set-cards-design.md). A key holder who watches gets no seat. Then the door is closed. Whoever comes later reads that a game is going on, which day it is and how many are awake ★23. When the game ends, the door opens by itself.
 - **A lost connection during a game** changes nothing: the player counts as awake, and simply does not act ★24. A small sign on their window shows it, only during the talk and the vote, and only for somebody who has been without a connection for a whole minute of this day. At night nothing shows it and no phone gets a message because of it. Otherwise the attackers could see who does not need the phone at night, and that Samuel and Peter do.
 - **Coming back** on the same phone and browser happens by itself. On another phone or browser it takes the seat code, 6 letters and digits. A small button on the panel with your card shows it alone, never together with the role, so that a picture of the card does not give the seat away. If a seat is open in two places, the newest one plays. The older one closes the card, says so, and offers "Play here"; it does not connect again by itself.
 - **Stopping a game** ★25. On the panel with your card there is a small "Stop this game", which can be taken back. As soon as one player agrees, every phone shows a line under the top bar: "1 of 9 want to stop this game", without a name. The second number is the number of all players, never how many phones are there. The game ends without a winner, and with all cards shown, when more than half of the players agree who had a connection during the last 2 minutes. This is only counted when somebody taps, never when a connection comes or goes, and it starts from zero every night.
@@ -420,6 +422,7 @@ Phone to server, as JSON, at most 2 KB each:
 | `enter` with name and look | at the door, or from inside to change them; the place in the list stays |
 | `back` with a seat code | at the door |
 | `mix`, `minutes`, `pace`, `start`, `give` with a place in the list | key holder only. `mix` is the whole mix, sent at every tap; `pace` names one time and its new number of seconds |
+| `set` with a place in the list, the name in it and a role, `watch` with yes or no | key holder in the room only: set a card, or no role for "by chance"; be the spectator |
 | `ask`, `here` | ask for the key; "I am here" |
 | `pick` with a seat, or nobody | a choice that others may see or that counts when time runs out: stones of the attackers, votes |
 | `do` with the name of the button and, where needed, a seat | everything final: ready, attack, act, save, use, keep, sleep, done, vote (ready to vote), stop, replay |
@@ -610,6 +613,8 @@ The game will be at `https://kiostz.github.io/believers-vs-priests/`.
 - The scripts that checked the mockup's screens are still not in the repository.
 
 **Added on 30 December 2026:** easy bots, see [their design](2026-12-30-easy-bots-design.md).
+
+**Also added on 30 December 2026:** the key holder can set the cards of players, and can watch a game as spectator, see [the design](2026-12-30-set-cards-design.md).
 
 **Tested:** `npm test` in `server` plays 20,000 random games next to a second, independent writing of section 7, looks for every secret of 7.8 in the messages, and lets 6, 12 and 27 simulated phones play whole evenings.
 

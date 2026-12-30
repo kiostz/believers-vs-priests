@@ -4,6 +4,8 @@ A werewolf game with Bible characters, in pixel art, for 6 to 27 friends. One li
 
 Fewer than 6 people? Whoever has the key taps "Add a bot". Easy bots choose by chance, and they also play the seat of somebody who has left a game for 2 minutes.
 
+Whoever has the key can also decide who gets which card: tap a player's window and choose one. Tap your own window to take a card yourself, or to watch the game as spectator with all cards open.
+
 It is not online yet. You can already try it on your own computer.
 
 ## Try it on your own computer

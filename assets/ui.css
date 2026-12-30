@@ -148,3 +148,8 @@ button.win:not(:disabled):hover canvas { filter: brightness(1.14); }
 .screen.two { display: grid; grid-template-columns: minmax(0, 1fr) 400px; }
 .two .left { display: flex; flex-direction: column; min-width: 0; overflow: hidden; } .two .left > canvas { flex: none; } .two .left .wall { flex: 1; align-content: center; } .two .floor { padding: 12px 16px; }
 .two .right { display: flex; flex-direction: column; min-height: 0; border-left: 2px solid var(--line); background: #100f24; } .two .right .chat { flex: 1; min-height: 0; }
+
+/* ---------- setting cards, and the spectator ---------- */
+.cardlist { margin: 6px 0 10px; } .cardlist .rolerow { padding: 0 4px; } .cardlist .rolerow button:disabled { cursor: default; } .cardlist .open[aria-pressed=true] { outline: 2px solid var(--gold); outline-offset: -2px; } .cardlist .side { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.screen > .scrolls.watched { flex: 2 1 0; min-height: 200px; } .watched .win-name + .win-name { font-size: 14px; letter-spacing: -.6px; padding: 0; } .watchlines { max-height: 150px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; overflow-wrap: anywhere; }
+.watched .wall.full { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); } .win:has(.win-name + .win-name) .bot, .win:has(.win-name + .win-name) .tag.lost { bottom: 50px; }

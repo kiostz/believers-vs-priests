@@ -100,12 +100,53 @@ export const view = (g, i, o = {}) => {
   }
 };
 
-/* The end screen. Everything is open now. */
+/* What the spectator sees: the key holder who has set up a game and watches it. Every card and every choice, in one screen for all steps.
+ * Only for somebody without a seat. o: { lost, bots } as above */
+const SKILLED = {
+  saul: (a, k, x) => (x === 'show' ? `${a} asks, only for show.` : `${a} asks ${k}, who ${x === 'yes' ? 'is the Medium now' : 'is not the one'}.`),
+  nicodemus: (a, k, x) => `${a} visits ${k}, who ${x === 'yes' ? `is Jesus. ${a} is Blue now` : 'is not Jesus'}.`,
+  judas: (a, k, x) => `${a} kisses ${k}, who ${x === 'yes' ? 'is Jesus' : 'is not Jesus'}.`,
+  caiaphas: (a, k) => `${a} accuses ${k}.`,
+};
+const TITLE = { cards: 'The cards', night: 'The town sleeps', late: 'The end of the night', event: 'A special skill', answer: 'A special skill', news: 'The news', samson: 'Samson falls', talk: 'Everyone talks', vote: 'The vote', result: 'The votes are in' };
+export const watching = (g, o = {}) => {
+  const N = g.night, V = g.vote, name = k => g.seats[k].name, by = r => { const k = seatOf(g, r); return k < 0 ? '' : name(k); }, live = awake(g).length, up = r => { const k = seatOf(g, r); return k >= 0 && g.seats[k].up; };
+  const stones = g.step === 'night' ? votes(N.stones) : g.step === 'vote' ? votes(V.on) : g.step === 'result' ? g.tally.stones : {}, dark = ['night', 'late', 'event', 'answer'].includes(g.step);
+  const ballots = on => { const all = {}; for (const i in on) (all[on[i]] = all[on[i]] || []).push(+i); return Object.keys(all).map(k => `${+k === NOBODY ? 'Nobody' : name(k)}: ${list(names(g, all[k]))}.`); };
+  const LINES = {
+    cards: () => [`${g.ready.length} of ${g.seats.length} have read their card.`],
+    night: () => [
+      ...Object.keys(N.stones).map(i => `${name(i)} ${N.locked.includes(+i) ? 'attacks' : 'points at'} ${name(N.stones[i])}.`),
+      ...(N.guard != null ? [`${by('peter')} guards ${name(N.guard)}.`] : []),
+      ...(N.check ? [`${by('samuel')} checks ${name(N.check.target)}: ${N.check.result === 'red' ? 'Red' : 'Blue'}.`] : []),
+      ...(g.round === 3 && up('jesus') ? [`${by('jesus')} learns who is Red.`] : []),
+      ...(N.wake != null ? [`${by('jesus')} wants to wake ${name(N.wake)}.`] : []),
+    ],
+    late: () => [
+      N.hit == null ? 'Nobody was attacked.' : `The attack is on ${name(N.hit)}${strikes(g) ? '.' : N.hit === N.guard ? ', who is guarded.' : ', but it fails tonight.'}`,
+      ...(N.save == null ? [] : [N.save ? `${by('jesus')} falls asleep in place of ${name(N.hit)}.` : `${by('jesus')} saves nobody.`]),
+      ...SPECIAL.filter(r => N.use[r] != null).map(r => `${by(r)} ${N.use[r] ? 'uses the special skill tonight' : 'keeps the special skill'}.`),
+    ],
+    event: () => { const e = N.ev, a = name(e.who); return [e.result ? SKILLED[e.role](a, name(e.target), e.result) : g.step === 'event' ? `${a} is choosing.` : `${a} did not choose.`]; },
+    news: () => { const w = g.news, all = names(g, w.seats), are = all.length > 1 ? 'are' : 'is'; return [w.kind === 'rise' ? `${list(all)} ${are} awake again.` : w.kind === 'samson' ? `${name(w.who)} takes ${all.length ? list(all) : 'nobody'} along.` : `${all.length ? list(all) : 'Nobody'} fell asleep.`]; },
+    samson: () => [g.pillar != null ? `${name(g.falling)} takes ${name(g.pillar)} along.` : `${name(g.falling)} is choosing whom to take along.`],
+    talk: () => [`${g.ready.length} of ${live} are ready to vote.`, ...(onCross(g) ? [`${by('jesus')} is on the cross.`] : [])],
+    vote: () => [`${V.done.length} of ${live} are done.`, ...ballots(V.on)],
+    result: () => [g.tally.out == null ? 'Nobody falls asleep.' : `${name(g.tally.out)} falls asleep.`, ...ballots(g.tally.on)],
+  };
+  return ['watch', {
+    [dark ? 'night' : 'day']: g.round, dark, evening: g.evening, title: TITLE[g.step], awake: live, of: g.seats.length, me: -1, lines: (LINES[g.step === 'answer' ? 'event' : g.step] || (() => []))(), whispers: g.step === 'night',
+    players: g.seats.map((q, k) => ({ name: q.name, look: q.look, role: q.role, camp: side(g, k), out: !q.up, ...(stones[k] ? { stones: stones[k] } : {}), ...(o.lost && o.lost.includes(k) ? { lost: true } : {}), ...(o.bots && o.bots.includes(k) ? { bot: true } : {}) })),
+  }];
+};
+const votes = on => { const n = {}; for (const i in on) if (on[i] !== NOBODY) n[on[i]] = (n[on[i]] || 0) + 1; return n; };
+
+/* The end screen. Everything is open now. The spectator has no seat (i is -1): they neither win nor lose. */
 export const ending = (g, i) => {
-  const E = g.end, J = seatOf(g, 'jesus'), K = seatOf(g, 'saul'), C = seatOf(g, 'nicodemus'), name = k => g.seats[k].name, me = side(g, i), missions = [];
+  const E = g.end, J = seatOf(g, 'jesus'), K = seatOf(g, 'saul'), C = seatOf(g, 'nicodemus'), name = k => g.seats[k].name, seat = i >= 0, me = seat ? side(g, i) : '', missions = [];
   if (J >= 0) missions.push({ ok: won(g, J), text: `${name(J)} was Jesus: ${g.converted ? `Nicodemus turned Blue on night ${g.converted}.` : 'Nicodemus stayed Red.'}` });
   if (K >= 0) missions.push({ ok: won(g, K), text: `${name(K)} was King Saul: ${g.medium ? `the Medium came on night ${g.medium}${E.win === 'red' && !won(g, K) ? ', but one of the two is asleep' : ''}.` : 'the Medium never came.'}` });
   if (C >= 0) missions.push({ ok: won(g, C), text: `${name(C)} was Nicodemus and ended ${g.converted ? 'Blue' : 'Red'}.` });
-  return { winner: E.win === 'blue' ? 'Blue' : E.win === 'red' ? 'Red' : '', day: E.day, why: E.why, won: won(g, i), near: !!E.win && !won(g, i) && (me === E.win || me === 'grey'), missions, me: i, players: g.seats.map((q, k) => ({ name: q.name, look: q.look, role: q.role, camp: side(g, k), out: !q.up })) };
+  return { winner: E.win === 'blue' ? 'Blue' : E.win === 'red' ? 'Red' : '', day: E.day, why: E.why, ...(seat ? {} : { watch: true }), won: seat && won(g, i), near: seat && !!E.win && !won(g, i) && (me === E.win || me === 'grey'), missions, me: i, players: g.seats.map((q, k) => ({ name: q.name, look: q.look, role: q.role, camp: side(g, k), out: !q.up })) };
 };
 export { NOBODY };

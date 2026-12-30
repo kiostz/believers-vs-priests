@@ -5,7 +5,7 @@
  * A connection c has c.me (the member it belongs to, or null), c.ok (it has said hello), c.ip, c.last (a sign for the last view it got), and c.keep(), which stores these four. */
 import roles from '../../assets/roles.js';
 import { TIMES, LEAST, MOST, DECK, MAX, adapt, wrong, suggest, total, deal, act, over, stop, awake, list, settled, least, PACE, pace } from './rules.js';
-import { view, ending } from './views.js';
+import { view, watching, ending } from './views.js';
 import { NAMES, need, choose } from './bots.js';
 
 const SEC = 1000, OLDEST = 1, CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0, O, 1, I, L
@@ -14,7 +14,7 @@ const clean = (s, max) => [...(typeof s === 'string' ? s : '').normalize('NFC').
 const alike = s => s.normalize('NFKD').toLowerCase().replace(/[\p{Mn}\p{Cf}\s\p{P}\u115f\u1160\u2800\u3164\uffa0]/gu, ''); // Ben, ben and B.e.n are the same name
 const TAKEN = new Set(['you', 'nobody', 'saul', 'medium', ...Object.values(roles.ROLES).map(r => alike(r.name))]);
 const SENT = '{"t":"no","why":"sent"}';
-const fresh = () => ({ v: 1, list: [], key: null, mix: null, minutes: 5, roll: null, want: null, asked: 0, game: null, done: null, lines: 0, whispers: 0, empty: 0 });
+const fresh = () => ({ v: 1, list: [], key: null, mix: null, minutes: 5, roll: null, want: null, asked: 0, game: null, done: null, lines: 0, whispers: 0, empty: 0, set: [], watch: false, note: '' });
 
 const mark = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (b >>> 0).toString(36) + (a >>> 0).toString(36); }; // a short sign for a long text
 
@@ -29,27 +29,33 @@ export class Room {
   missed(m, ms) { return this.io.now() - Math.max(m.off, this.S.game.day || 0) >= ms; } // away for so long since this day began: nothing by day may tell who was already away at night
   open(k) { const m = this.S.list.find(x => x.id === this.S.game.ids[k]); return this.played(k) && (!!m.bot || this.missed(m, ROOM.bot)); } // everybody may know by day that a bot plays here
   seat(m) { return m && this.S.game ? this.S.game.ids.indexOf(m.id) : -1; }
+  watches(m) { return !!m && !!this.S.game && this.S.game.watch === m.id; } // the spectator of the running game
+  players() { const S = this.S; return S.watch ? S.list.filter(m => m.id !== S.key) : S.list; } // in the room: everybody who gets a card in the next game
+  size() { return Math.max(LEAST, this.players().length); }
+  mix() { const S = this.S; return S.mix && S.fits === false ? S.mix : adapt(S.mix, this.size()); }
+  enough(who) { return who.length >= LEAST && who.some(m => !m.bot); } // a game needs at least one person, or its clock would stand still
+  here() { return this.players().filter(m => this.S.roll.yes.includes(m.id)); }
   near() { const now = this.io.now(); return this.S.game.ids.filter(id => { const m = this.S.list.find(x => x.id === id); return m && !m.bot && (this.on(id) || now - m.off < ROOM.near); }); } // had a connection during the last 2 minutes
 
   /* ---------- what a phone sees ---------- */
   see(c) {
     const S = this.S, g = S.game, m = this.of(c), i = this.seat(m), now = this.io.now(), playing = g ? { day: g.round, awake: awake(g).length, of: g.seats.length } : null;
     const box = !m || i >= 0 ? {} : this.box(m);
-    if (i >= 0) {
+    if (i >= 0 || this.watches(m)) {
       const day = g.step === 'talk' || g.step === 'vote', lost = !day ? [] : g.ids.map((id, k) => k).filter(k => { const x = S.list.find(y => y.id === g.ids[k]); return x && !x.bot && !this.on(x.id) && this.missed(x, ROOM.sign); }), bots = g.ids.map((id, k) => k).filter(k => S.list.some(x => x.id === g.ids[k] && x.bot) || (lost.includes(k) && this.open(k)));
-      const [s, d] = view(g, i, { code: g.codes[i], stop: g.stop.length ? [g.stop.length, this.people().length] : null, stopping: g.stop.includes(i), lost: lost.filter(k => !bots.includes(k)), bots });
+      const [s, d] = i < 0 ? watching(g, { lost: lost.filter(k => !bots.includes(k)), bots }) : view(g, i, { code: g.codes[i], stop: g.stop.length ? [g.stop.length, this.people().length] : null, stopping: g.stop.includes(i), lost: lost.filter(k => !bots.includes(k)), bots });
       return { s, d, n: g.n, ends: g.ends, len: g.len * SEC };
     }
     if (m && m.fin != null && S.done) return { s: 'end', d: { ...ending(S.done, m.fin), ...box }, n: 0 };
     if (!m || g) return { s: 'enter', d: { inside: S.list.length, full: !m && S.list.length >= MOST && !S.list.some(x => x.bot), playing, member: !!m, ...box }, n: 0 };
-    const n = S.list.length, counts = adapt(S.mix, Math.max(LEAST, n));
-    return { s: 'room', d: { players: S.list.map(x => ({ name: x.name, look: x.look, ...(x.bot ? { bot: true } : this.on(x.id) ? {} : { out: true }), ...(x.id === S.key ? { tag: 'key' } : {}) })), me: S.list.indexOf(m), host: S.list.findIndex(x => x.id === S.key), counts: S.mix && S.fits === false ? S.mix : counts, wrong: this.wrong(), own: !!S.mix, minutes: S.minutes, pace: pace(S), calling: !!S.roll, asking: S.want ? (S.want.id === m.id ? 'You have' : (S.list.find(x => x.id === S.want.id) || {}).name + ' has') : '', ...box }, n: 0 };
+    const mine = m.id === S.key, set = id => (mine && this.set().find(x => x.id === id)) || null; // which cards are set, only the key holder may know
+    return { s: 'room', d: { players: S.list.map(x => ({ name: x.name, look: x.look, ...(x.bot ? { bot: true } : this.on(x.id) ? {} : { out: true }), ...(x.id === S.key ? { tag: 'key', ...(S.watch ? { watch: true } : {}) } : {}), ...(set(x.id) ? { set: set(x.id).role } : {}) })), plays: this.players().length, ...(mine && S.note ? { note: S.note } : {}), me: S.list.indexOf(m), host: S.list.findIndex(x => x.id === S.key), counts: this.mix(), wrong: this.wrong(), own: !!S.mix, minutes: S.minutes, pace: pace(S), calling: !!S.roll, asking: S.want ? (S.want.id === m.id ? 'You have' : (S.list.find(x => x.id === S.want.id) || {}).name + ' has') : '', ...box }, n: 0 };
   }
-  wrong() { const S = this.S, n = Math.max(LEAST, S.list.length); return S.fits === false ? wrong(S.mix, n) : ''; }
+  wrong() { const S = this.S, n = this.size(); return S.fits === false ? wrong(S.mix, n) : ''; }
   box(m) {
     const S = this.S, r = S.roll, name = id => (S.list.find(x => x.id === id) || {}).name;
-    if (r && !r.yes.includes(m.id)) return { box: 'here' };
-    if (r && r.ask && m.id === S.key) return { box: 'missing', boxData: { names: list(S.list.filter(x => !r.yes.includes(x.id)).map(x => x.name)) } };
+    if (r && !r.yes.includes(m.id) && this.players().includes(m)) return { box: 'here' };
+    if (r && r.ask && m.id === S.key) return { box: 'missing', boxData: { names: list(this.players().filter(x => !r.yes.includes(x.id)).map(x => x.name)) } };
     if (S.want && m.id === S.key) return { box: 'asked', boxData: { name: name(S.want.id) } };
     return {};
   }
@@ -85,11 +91,25 @@ export class Room {
   }
   tidy() { // the key always has an owner, and a changed mix follows the number of people
     const S = this.S; if (!S.game && !S.list.some(m => !m.bot)) S.list = []; // bots do not stay alone
-    if (!S.list.some(m => m.id === S.key)) S.key = (S.list.find(m => !m.bot) || { id: null }).id;
+    this.holder();
     if (S.want && (!S.list.some(m => m.id === S.want.id) || S.want.id === S.key)) S.want = null;
-    const n = Math.max(LEAST, S.list.length);
+    const n = this.size();
     if (S.mix && S.n !== n) { S.mix = { ...S.mix, believer: Math.max(0, (S.mix.believer || 0) + n - total(S.mix)) }; if (wrong(S.mix, n)) S.mix = null; }
     S.n = n; S.fits = !S.mix || !wrong(S.mix, n);
+    if (!S.game && this.set().length) { const all = S.set.filter(x => S.list.some(m => m.id === x.id)), keep = this.fitting(all, this.mix()); if (keep.length < all.length) S.note = 'Some set cards no longer fit. They are by chance again.'; S.set = keep; }
+  }
+
+  /* ---------- the cards that the key holder sets, and the spectator ---------- */
+  set() { return this.S.set || (this.S.set = []); } // [{ id, role }] in the order they were set; a room saved by an older version has none
+  fitting(cards, mix) { const n = {}; return cards.filter(x => (n[x.role] = (n[x.role] || 0) + 1) <= (mix[x.role] || 0)); } // those that were set last go first
+  forget() { const S = this.S; S.set = []; S.watch = false; S.note = ''; }
+  holder() { // the key always has an owner, and what was set goes when it moves, whichever way: nobody may set cards, pass the key on, and play with what they know
+    const S = this.S; if (!S.list.some(m => m.id === S.key)) S.key = (S.list.find(m => !m.bot) || { id: null }).id;
+    if (S.setBy !== S.key) { this.forget(); S.setBy = S.key; }
+  }
+  setCard(x, role, own) {
+    const S = this.S; if (role !== '' && (!DECK.includes(role) || this.set().filter(y => y.role === role && y.id !== x.id).length >= (this.mix()[role] || 0))) return;
+    S.note = ''; S.set = this.set().filter(y => y.id !== x.id); if (role) S.set.push({ id: x.id, role }); if (own) S.watch = false; // a card of one's own, or one by chance, means playing
   }
 
   /* ---------- the bots ---------- */
@@ -128,22 +148,22 @@ export class Room {
     if (g.ends && g.step === 'talk' && g.ready.length === awake(g).length) g.ends = Math.min(g.ends, now + pace(g).ready * SEC);
     if (g.ends && !g.quick && settled(g)) { g.quick = true; g.ends = Math.min(g.ends, Math.max(now + pace(g).done * SEC, (g.began || 0) + least(g) * SEC)); } // once: closing a picture must not start the 3 seconds again
     for (const t of g.told.splice(0)) this.line(t);
-    if (g.step === 'end') { S.done = g; S.game = null; g.ids.forEach((id, k) => { const m = S.list.find(x => x.id === id); if (m) m.fin = k; }); }
+    if (g.step === 'end') { S.done = g; S.game = null; g.ids.forEach((id, k) => { const m = S.list.find(x => x.id === id); if (m) m.fin = k; }); const w = S.list.find(x => x.id === g.watch); if (w) w.fin = -1; }
     return ok;
   }
   line(o) { const S = this.S, l = { i: S.lines++, ...o }; this.io.line('t' + String(l.i).padStart(6, '0'), JSON.stringify(l)); this.pass({ t: 'chat', lines: [l] }, () => true); }
   whisper(o) { const S = this.S, l = { i: S.whispers++, r: S.game.round, ...o }; this.io.line('w' + String(l.r).padStart(3, '0') + String(l.i).padStart(5, '0'), JSON.stringify(l)); this.pass({ t: 'whisper', lines: [l] }, k => S.game.night.pack.includes(k)); }
-  pass(o, may) { const g = this.S.game, text = JSON.stringify(o); for (const c of this.io.conns()) { const k = c.ok ? this.seat(this.of(c)) : -1; if (g && k >= 0 && may(k)) this.io.send(c, text); } }
+  pass(o, may) { const g = this.S.game, text = JSON.stringify(o); for (const c of this.io.conns()) { const m = c.ok ? this.of(c) : null, k = this.seat(m); if (g && (k >= 0 ? may(k) : this.watches(m))) this.io.send(c, text); } }
 
   /* ---------- coming and going ---------- */
   bind(c, m) { // the newest page plays; an older one on the same seat is told so
     for (const o of this.io.conns()) if (o !== c && o.me === m.id) { this.io.send(o, '{"t":"moved"}'); o.me = null; o.ok = false; o.keep(); this.io.drop(o); }
-    c.me = m.id; c.keep(); m.off = 0; const S = this.S, g = S.game, i = this.seat(m), now = this.io.now();
+    c.me = m.id; c.keep(); m.off = 0; const S = this.S, g = S.game, i = this.seat(m), w = this.watches(m), now = this.io.now();
     if (g && i >= 0 && g.left != null) { g.ends = now + g.left; g.left = null; }
-    if (i < 0 && m.fin == null) return;
+    if (i < 0 && !w && m.fin == null) return;
     const all = this.io.lines().map(x => JSON.parse(x)), talk = all.filter(l => l.r === undefined), typed = talk.filter(l => !l.note).slice(-300), first = typed.length ? typed[0].i : 0;
     this.io.send(c, JSON.stringify({ t: 'chat', all: true, lines: talk.filter(l => l.note || l.i >= first) }));
-    if (g && i >= 0 && g.step === 'night' && g.night.pack.includes(i)) this.io.send(c, JSON.stringify({ t: 'whisper', all: true, lines: all.filter(l => l.r === g.round) }));
+    if (g && g.step === 'night' && (w || (i >= 0 && g.night.pack.includes(i)))) this.io.send(c, JSON.stringify({ t: 'whisper', all: true, lines: all.filter(l => l.r === g.round) }));
   }
   gone(c) {
     const S = this.S, m = this.of(c), now = this.io.now(); c.me = null; c.ok = false; c.keep();
@@ -157,15 +177,18 @@ export class Room {
   out(c) { this.io.drop(c); this.closed(c); }
 
   /* ---------- the start ---------- */
-  rollDone() { const S = this.S, r = S.roll; if (!S.list.some(m => !m.bot)) { S.roll = null; return; } const all = S.list.every(m => r.yes.includes(m.id)); if (all) return r.yes.length >= LEAST ? this.deal() : undefined; if (!r.ask && r.yes.length >= LEAST && S.list.every(m => r.yes.includes(m.id) || !this.on(m.id))) { r.ask = true; r.ends = this.io.now() + ROOM.roll; } }
-  rollOver() { const S = this.S, r = S.roll; if (!r.ask && r.yes.length >= LEAST) { r.ask = true; r.ends = this.io.now() + ROOM.roll; } else S.roll = null; }
+  rollDone() { const S = this.S, r = S.roll; if (!S.list.some(m => !m.bot)) { S.roll = null; return; } const all = this.players().every(m => r.yes.includes(m.id)), enough = this.enough(this.here()); if (all) return enough ? this.deal() : undefined; if (!r.ask && enough && this.players().every(m => r.yes.includes(m.id) || !this.on(m.id))) { r.ask = true; r.ends = this.io.now() + ROOM.roll; } }
+  rollOver() { const S = this.S, r = S.roll; if (!r.ask && this.enough(this.here())) { r.ask = true; r.ends = this.io.now() + ROOM.roll; } else S.roll = null; }
   deal() {
-    const S = this.S, io = this.io, who = S.list.filter(m => S.roll.yes.includes(m.id)), code = () => Array.from({ length: 6 }, () => CHARS[io.rnd(CHARS.length)]).join(''), codes = new Set();
+    this.holder(); // somebody may have left just now
+    const S = this.S, io = this.io, who = this.here(), mix = adapt(S.mix, who.length), cards = this.set().filter(x => who.some(m => m.id === x.id)); if (!this.enough(who)) return;
+    if (this.fitting(cards, mix).length < cards.length) { const out = this.players().filter(m => !who.includes(m)).map(m => m.name); S.roll = null; S.note = `${out.length ? `Without ${list(out)} the` : 'The'} set cards do not fit. Change a card or the roles.`; return; }
+    const watch = S.watch ? S.key : null, code = () => Array.from({ length: 6 }, () => CHARS[io.rnd(CHARS.length)]).join(''), codes = new Set();
     while (codes.size < who.length) codes.add(code());
     S.roll = null; S.done = null; S.lines = 0; S.whispers = 0; io.clear(); for (const m of S.list) m.fin = null;
-    S.game = { ...deal(who, adapt(S.mix, who.length), io.rnd, S.minutes, S.pace), ids: who.map(m => m.id), codes: [...codes], stop: [], left: null, day: 0, mind: {}, spoke: {} };
-    S.game.ends = io.now() + S.game.len * SEC;
-    for (const c of io.conns()) if (c.ok && this.seat(this.of(c)) >= 0) io.send(c, '{"t":"chat","all":true,"lines":[]}');
+    S.game = { ...deal(who, mix, io.rnd, S.minutes, S.pace, who.map(m => (cards.find(x => x.id === m.id) || {}).role)), watch, ids: who.map(m => m.id), codes: [...codes], stop: [], left: null, day: 0, mind: {}, spoke: {} };
+    S.game.ends = io.now() + S.game.len * SEC; this.forget(); // they are for one game
+    for (const c of io.conns()) if (c.ok && (this.seat(this.of(c)) >= 0 || this.watches(this.of(c)))) io.send(c, '{"t":"chat","all":true,"lines":[]}');
   }
 
   /* ---------- messages from a phone ---------- */
@@ -184,7 +207,7 @@ export class Room {
       }
       case 'enter': {
         const name = clean(m.name, 12), look = Number.isInteger(m.look) && m.look >= 0 && m.look < 99 ? m.look : 0, k = alike(name);
-        if (g && !me) return 'playing'; if (i >= 0) return;
+        if (g && !me) return 'playing'; if (i >= 0 || this.watches(me)) return;
         if (!k) return 'empty'; if (TAKEN.has(k)) return 'role'; if (S.list.some(x => x !== me && alike(x.name) === k)) return 'taken';
         if (me) { me.name = name; me.look = look; me.fin = null; return; }
         const last = S.list.length >= MOST && S.list.findLast(y => y.bot); if (S.list.length >= MOST && !last) return 'full';
@@ -199,7 +222,7 @@ export class Room {
       case 'mix': {
         if (!key || g || S.roll || !m.counts || typeof m.counts !== 'object') return; const d = {};
         for (const r of DECK) { const n = m.counts[r]; if (Number.isInteger(n) && n > 0) d[r] = Math.min(n, MAX[r] || 1); }
-        S.mix = d; S.n = Math.max(LEAST, S.list.length); return;
+        S.mix = d; S.n = this.size(); return;
       }
       case 'suggest': if (key && !g && !S.roll) S.mix = null; return;
       case 'minutes': if (key && !g && Number.isInteger(m.minutes)) S.minutes = Math.min(10, Math.max(1, m.minutes)); return;
@@ -222,14 +245,16 @@ export class Room {
     }
     switch (m.do) {
       case 'replay': me.fin = null; return;
-      case 'start': if (!key || g || S.roll || S.list.length < LEAST || this.wrong()) return; S.want = null; S.roll = { yes: [me.id, ...S.list.filter(x => x.bot).map(x => x.id)], ask: false, ends: now + ROOM.roll }; return this.rollDone();
+      case 'start': if (!key || g || S.roll || !this.enough(this.players()) || this.wrong()) return; S.want = null; S.note = ''; S.roll = { yes: [...(S.watch ? [] : [me.id]), ...S.list.filter(x => x.bot).map(x => x.id)], ask: false, ends: now + ROOM.roll }; return this.rollDone();
       case 'here': if (!S.roll || S.roll.yes.includes(me.id)) return; S.roll.yes.push(me.id); return this.rollDone();
-      case 'without': if (key && S.roll && S.roll.ask && S.roll.yes.length >= LEAST) this.deal(); return;
+      case 'without': if (key && S.roll && S.roll.ask && this.enough(this.here())) this.deal(); return;
       case 'wait': if (key && S.roll && S.roll.ask) { S.roll.ask = false; S.roll.ends = now + ROOM.roll; } return;
       case 'ask': if (key || g || S.roll || S.want || now - S.asked < ROOM.again) return S.want || key ? undefined : 'asked'; S.asked = now; S.want = { id: me.id, ends: now + ROOM.key }; return;
       case 'hold': if (key) S.want = null; return;
       case 'gone': if (key && S.want) { S.key = S.want.id; S.want = null; } return;
       case 'give': { const x = Number.isInteger(m.seat) ? S.list[m.seat] : null; if (key && !g && x && x !== me && this.on(x.id)) { S.key = x.id; S.want = null; } return; }
+      case 'set': { const x = Number.isInteger(m.seat) ? S.list[m.seat] : null; if (key && !g && !S.roll && x && x.name === m.name && typeof m.role === 'string') this.setCard(x, m.role, x === me); return; }
+      case 'watch': if (key && !g && !S.roll && typeof m.on === 'boolean') { this.setCard(me, '', true); S.watch = m.on; } return;
       case 'addbot': if (key && !g && !S.roll) this.addBot(); return;
       case 'kick': { const x = Number.isInteger(m.seat) ? S.list[m.seat] : null; if (key && !g && x && x !== me && x.name === m.name) this.sendOut(x); return; } // the name too: the list may have moved since the window was tapped
     }
