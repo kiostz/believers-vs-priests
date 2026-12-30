@@ -4,6 +4,6 @@
   "type": "module",
   "scripts": {
     "start": "node local.js",
-    "test": "node test/rules.js && node test/secrets.js && node test/evening.js"
+    "test": "node test/rules.js && node test/screens.js && node test/secrets.js && node test/evening.js"
   }
 }

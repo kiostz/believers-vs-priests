@@ -8,7 +8,7 @@ import { TIMES, LEAST, MOST, DECK, MAX, adapt, wrong, suggest, total, deal, act,
 import { view, ending } from './views.js';
 
 const SEC = 1000, OLDEST = 1, CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0, O, 1, I, L
-export const ROOM = { away: 600 * SEC, empty: 1800 * SEC, roll: 20 * SEC, key: 20 * SEC, again: 60 * SEC, sign: 60 * SEC, near: 120 * SEC, silent: 60 * SEC };
+export const ROOM = { away: 120 * SEC, empty: 1800 * SEC, roll: 20 * SEC, key: 20 * SEC, again: 60 * SEC, sign: 60 * SEC, near: 120 * SEC, silent: 60 * SEC };
 const clean = (s, max) => [...(typeof s === 'string' ? s : '').normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
 const alike = s => s.normalize('NFKD').toLowerCase().replace(/[\p{Mn}\p{Cf}\s\p{P}\u115f\u1160\u2800\u3164\uffa0]/gu, ''); // Ben, ben and B.e.n are the same name
 const TAKEN = new Set(['you', 'nobody', 'saul', 'medium', ...Object.values(roles.ROLES).map(r => alike(r.name))]);
@@ -114,6 +114,7 @@ export class Room {
   }
   stand() { const g = this.S.game; if (g && g.ends && !g.ids.some(id => this.on(id))) { g.left = Math.max(1, g.ends - this.io.now()); g.ends = null; } } // nobody is there: the clock stands still
   leave(m) { const S = this.S; S.list = S.list.filter(x => x !== m); if (S.roll) { S.roll.yes = S.roll.yes.filter(id => id !== m.id); this.rollDone(); } }
+  sendOut(m) { for (const c of this.io.conns()) if (c.me === m.id) { c.me = null; c.keep(); this.io.send(c, '{"t":"no","why":"sent"}'); } this.leave(m); } // the phone stays connected, at the door, and may walk in again
   closed(c) { this.run(() => this.gone(c)); }
   out(c) { this.io.drop(c); this.closed(c); }
 
@@ -190,6 +191,7 @@ export class Room {
       case 'hold': if (key) S.want = null; return;
       case 'gone': if (key && S.want) { S.key = S.want.id; S.want = null; } return;
       case 'give': { const x = Number.isInteger(m.seat) ? S.list[m.seat] : null; if (key && !g && x && x !== me && this.on(x.id)) { S.key = x.id; S.want = null; } return; }
+      case 'kick': { const x = Number.isInteger(m.seat) ? S.list[m.seat] : null; if (key && !g && x && x !== me && x.name === m.name) this.sendOut(x); return; } // the name too: the list may have moved since the window was tapped
     }
   }
 }

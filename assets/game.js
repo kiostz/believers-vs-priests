@@ -54,7 +54,7 @@ const ON = {
   chat: m => { talk = add(talk, m); if (sent && m.lines.some(l => l.text === sent && V && l.who === V.d.me)) taken(); draw(); },
   whisper: m => { whisper = add(whisper, m); if (sent && m.lines.some(l => l.text === sent)) taken(); draw(); },
   you: m => { token = m.token; store.set('token', token); D.problem = ''; P = {}; },
-  no: m => { if (m.why === 'fast') { L.said = 0; L.slow = true; clearTimeout(L.t2); L.t2 = setTimeout(() => { L.slow = false; draw(); }, 4000); } else if (m.why === 'asked') L.box = 'soon'; else { D.problem = m.why; if (m.why !== 'code' && m.why !== 'many' && V && V.s === 'room') P = { door: true }; } draw(); },
+  no: m => { if (m.why === 'fast') { L.said = 0; L.slow = true; clearTimeout(L.t2); L.t2 = setTimeout(() => { L.slow = false; draw(); }, 4000); } else if (m.why === 'asked') L.box = 'soon'; else { if (m.why === 'sent') { inside = false; L = {}; } /* it must not walk in again by itself */ D.problem = m.why; if (m.why !== 'code' && m.why !== 'many' && V && V.s === 'room') P = { door: true }; } draw(); },
   moved: () => { away = true; V = null; talk = []; whisper = []; draw(); },
   old: () => { old = true; draw(); setTimeout(() => location.reload(), 60000); },
 };
@@ -98,6 +98,7 @@ const fit = () => { // at least 360 pixels wide, and never behind the keyboard
 const deed = (act, more) => send({ t: 'do', do: act, n: V.n, ...more });
 const enter = () => { const f = el.querySelector('input[name=name]'); if (f) D.name = f.value; store.set('name', D.name); store.set('look', D.look); if (!D.name.trim()) { D.problem = 'empty'; draw(); return; } if (V && V.s === 'room') P = {}; if (!send({ t: 'enter', name: D.name, look: D.look })) inside = true; /* not connected yet: it walks in by itself */ };
 const mix = f => { const c = { ...(P.counts || V.d.counts) }; f(c); P.counts = c; send({ t: 'mix', counts: c }); clearTimeout(P.t); P.t = setTimeout(() => { P.counts = null; draw(); }, 1500); };
+const guest = () => ({ seat: V.d.players.findIndex(p => p.name === L.data.name), name: L.data.name }); // the list may have moved since the window was tapped
 const DO = {
   letters: () => { const k = UI.LETTERS[(UI.LETTERS.indexOf(store.get('letters') || 'pixel') + 1) % 3]; store.set('letters', k); UI.letters(k); },
   look: () => { const f = el.querySelector('input[name=name]'); if (f) D.name = f.value; D.look = (D.look + 1) % Art.FOLK.length; },
@@ -112,14 +113,14 @@ const DO = {
   nobody: () => { V.d.picked = -1; send({ t: 'pick', n: V.n, seat: -1 }); },
   act: () => { if (L.picked != null) deed('act', { seat: L.picked }); },
   code: () => { L.peek = false; L.box = 'code'; L.data = { code: V.d.code }; }, askstop: () => { L.peek = false; L.box = 'askstop'; }, stop: () => { L.box = ''; L.peek = false; deed('stop'); },
-  give: () => { L.box = ''; deed('give', { seat: L.give }); },
+  give: () => { L.box = ''; deed('give', guest()); }, kick: () => { L.box = ''; deed('kick', guest()); },
   done: () => { if (P.roles) P = {}; else deed('done'); },
   replay: () => { deed('replay'); }, playhere: () => { away = false; since = Date.now(); connect(); },
 };
 el.addEventListener('click', e => {
   stay(); const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.matches('.win[data-i]')) {
-    const i = +b.dataset.i; if (V.s === 'room') { if (i === V.d.me) { P = { door: true }; D.problem = ''; D.name = V.d.players[i].name; D.look = V.d.players[i].look; } else if (V.d.me === V.d.host) { L.box = 'give'; L.give = i; L.data = { name: V.d.players[i].name }; } }
+    const i = +b.dataset.i; if (V.s === 'room') { if (i === V.d.me) { P = { door: true }; D.problem = ''; D.name = V.d.players[i].name; D.look = V.d.players[i].look; } else if (V.d.me === V.d.host) { L.box = 'guest'; L.data = { name: V.d.players[i].name, out: V.d.players[i].out }; } }
     else if (V.s === 'pick') L.picked = i; else if (V.s === 'priests' || V.s === 'vote') { V.d.picked = i; send({ t: 'pick', n: V.n, seat: i }); }
   } else { const act = b.dataset.do; if (!act || act === 'say') return; if (DO[act]) DO[act](b.dataset.role); else deed(act); }
   draw();

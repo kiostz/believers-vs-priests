@@ -103,7 +103,7 @@ Goals:
 5. It is free: no paid service, no credit card.
 6. It looks like the mockup, because it uses the same files.
 
-Not in the first version: voice (section 11), more than one room, a password, accounts, scores, watching without a seat, other languages for the game's own words, sounds and music, computer players, sending somebody out of the room, a button to leave a game. The game is made for people who are not sitting next to each other. Side by side it works too, but a neighbour can see your screen.
+Not in the first version: voice (section 11), more than one room, a password, accounts, scores, watching without a seat, other languages for the game's own words, sounds and music, computer players, a button to leave a game. The game is made for people who are not sitting next to each other. Side by side it works too, but a neighbour can see your screen.
 
 It would be a failure, even if everything runs, if:
 
@@ -366,7 +366,8 @@ Whatever a player learns in secret is also written on their own card as a note (
 - **One room, one address, no password** ★22.
 - **Names** have 1 to 12 characters. Two people inside cannot have the same name; capital letters, spaces, dots and accents make no difference. "You", "Nobody" and the names of the 13 roles need an addition, as in "Peter W." ★44, or "Samuel fell asleep" would sound like the role.
 - **Name and look** can be changed until the cards are dealt. The place in the list and the key stay.
-- **Being away.** Whoever locks the phone or looks at another app stays on the list for 10 minutes, with a dark window and the word "away". After that they are off the list, and walk in again by themselves when the phone comes back.
+- **Being away.** Whoever locks the phone or looks at another app stays on the list for 2 minutes, with a dark window and the word "away". After that they are off the list, and walk in again by themselves when the phone comes back, if the page is still open.
+- **Sending somebody out.** In the room, the key holder taps a window, also a dark one, and chooses "Send out of the room" ([mockup](../../mockups/send-out-of-the-room.html)). The other phone goes back to the door and says why. It can walk in again, but not by itself. During a game nobody can be sent out.
 - **The key** ★20 belongs to whoever came in first. The holder can give it to somebody else by tapping their window. Everybody else has a button "Ask for the key": the holder then has 20 seconds to answer "Keep it"; without an answer the key moves to the one who asked. This can happen once a minute. If the holder is off the list, the key goes to whoever has been inside longest. The key only matters in the room; during a game nobody has special rights.
 - **Start** ★21 first asks every phone in the room "Are you there?". When all have tapped "I am here", the cards are dealt. If somebody has not after 20 seconds, the key holder sees who it is and chooses "Start without Ben", or "Wait", which asks for another 20 seconds. If the key holder does not choose within 20 seconds, or if fewer than 6 have tapped, everybody is back in the room and nothing has started. Whoever has not tapped gets no card and keeps their place for the next game. The number of cards adapts as in 7.3.
 - **The deal.** Seats are given out in the order of the list, cards by chance. Then the door is closed. Whoever comes later reads that a game is going on, which day it is and how many are awake ★23. When the game ends, the door opens by itself.
@@ -437,7 +438,7 @@ Server to phone:
 ### 9.3 Clock, saving and restarts
 
 - Each step has one end time, kept by the server. The page draws the lamp and the time left from that end time and the server's clock, never from a countdown of its own.
-- A Durable Object has only **one** alarm, and setting a second one replaces the first. All due times (end of the step, somebody away for 10 minutes, the key, the empty room) are therefore kept in a list, and the alarm is always set to the earliest. No other timers are used. Errors inside the alarm are caught and a new alarm is set.
+- A Durable Object has only **one** alarm, and setting a second one replaces the first. All due times (end of the step, somebody away for 2 minutes, the key, the empty room) are therefore kept in a list, and the alarm is always set to the earliest. No other timers are used. Errors inside the alarm are caught and a new alarm is set.
 - An alarm can come late, so any message that arrives after the end time also moves the game on, and a phone that has heard nothing for 2 seconds after the end asks the server. Moving on is safe to try twice.
 - Every accepted action is saved before anybody is told about it. The server can then be restarted at any moment without losing the game. All connections drop in that case and the phones come back by themselves.
 - Connections use Cloudflare's hibernation, so a quiet room costs nothing. Nothing may live only in memory. `alive` is answered by Cloudflare itself without waking the program, which can ask later when it last came. A phone without a sign of life for 60 seconds counts as lost.
@@ -507,7 +508,7 @@ The mockup stays as it is, apart from these additions. They follow its look and 
 | Screen | Addition |
 |---|---|
 | `enter`, `join` | Before the server has answered: "Knocking at the door" and no number of people; after 20 seconds: "This network does not let the game through. Try another one, for example mobile data." Messages: "Please type a name", "Please add something to this name, for example Peter W.", "That code does not fit any seat", "Too many tries. Wait a minute." While a game is going on: the day, and how many of how many are awake. In the browser of a chat app: the hint of 9.4 |
-| `room` | "away" on a dark window. For the key holder: tapping a window offers the key. For the others: "Ask for the key". "The roles do not fit yet" instead of Start. A way back to the door to change name or look. With fewer than 6 people: "Roles for 6 players" |
+| `room` | "away" on a dark window. For the key holder: tapping a window offers the key and "Send out of the room"; for somebody away only the second. For the others: "Ask for the key". "The roles do not fit yet" instead of Start. A way back to the door to change name or look. With fewer than 6 people: "Roles for 6 players" |
 | `roles` | Up to 8 Priests (now 5). One sentence that says what is missing. A row for the time to talk. Done always leads back to the room; a mix that does not fit only holds back Start. If Jesus is chosen with 8 or fewer players: "Many games of this size end before night 3" |
 | `role` | When the night begins at the latest. The button that turns the card stays after Ready. After a reload the card is face down |
 | walls | A second small sign for "no connection", in its own corner next to hood, key, eye or thumb, with words for screen readers |
@@ -603,6 +604,8 @@ The game will be at `https://kiostz.github.io/believers-vs-priests/`.
 - Jesus learns of the kiss when the talk opens, also on the card.
 - "How to play" says that cameras should be off in a group call, because they show who is busy at night.
 - The scripts that checked the mockup's screens are still not in the repository.
+
+**Designed on 30 December 2026, not built:** easy computer players, see [their design](2026-12-30-easy-bots-design.md).
 
 **Tested:** `npm test` in `server` plays 20,000 random games next to a second, independent writing of section 7, looks for every secret of 7.8 in the messages, and lets 6, 12 and 27 simulated phones play whole evenings.
 

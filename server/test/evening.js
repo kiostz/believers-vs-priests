@@ -129,11 +129,21 @@ job('the key', ok => {
   b.hang(a[5]); b.pass(ROOM.away - 1000); ok(a[0].v.d.players.length === 6 || a[0].v.d.players.length === 7, 'still on the list'); b.pass(2000); ok(a[0].v.d.players.length === 5 && host() === 0, 'the holder is off the list: the key goes to the first');
   b.dial(a[5]); ok(a[5].v.s === 'enter' && !a[5].v.d.member, 'the old token does not count any more'); a[5].enter(); ok(a[5].v.s === 'room' && a[5].v.d.me === 5, 'and walks in again at the end of the list');
 });
-job('away for ten minutes, empty for thirty', ok => {
-  const b = bench(), a = b.fill(6); b.hang(a[5]); ok(a[0].v.d.players[5].out === true, 'a dark window'); b.pass(9 * MIN); b.dial(a[5]); ok(a[5].v.s === 'room' && !a[0].v.d.players[5].out, 'back after 9 minutes'); b.hang(a[5]); b.pass(10 * MIN + 100); ok(a[0].v.d.players.length === 5, 'gone after 10');
+job('sending somebody out of the room', ok => {
+  let b = bench(), a = b.fill(8); const d = () => a[0].v.d, names = () => d().players.map(p => p.name), out = (p, k, name = a[k].name) => p.tell({ t: 'do', do: 'kick', seat: k, name });
+  out(a[1], 2); ok(names().length === 8, 'only the key holder sends out'); out(a[0], 0); ok(names().length === 8 && d().host === 0, 'not oneself'); for (const [seat, name] of [[99, 'x'], [-1, 'x'], ['2', a[2].name], [2, undefined], [2, a[3].name]]) a[0].tell({ t: 'do', do: 'kick', seat, name }); ok(names().length === 8, 'an odd number, or a place that now belongs to somebody else, does nothing');
+  b.hang(a[7]); out(a[0], 7); ok(names().length === 7 && !names().includes(a[7].name), 'somebody away is off the list at once'); b.dial(a[7]); ok(a[7].v.s === 'enter' && !a[7].v.d.member, 'the old token does not count any more');
+  out(a[0], 2); ok(names().length === 6 && !names().includes(a[2].name), 'somebody who is there is off the list too'); ok(a[2].v.s === 'enter' && !a[2].v.d.member && a[2].no.includes('sent') && !a[2].shut, 'stands at the door and is told why'); ok(a.filter(p => p.no.includes('sent')).length === 1, 'nobody else is told');
+  a[2].enter(); ok(a[2].v.s === 'room' && a[2].v.d.me === 6 && names().length === 7, 'and may walk in again, at the end of the list');
+  a[1].do('ask'); ok(d().box === 'asked', 'somebody asks for the key'); out(a[0], 1); ok(!d().box && d().host === 0, 'sent out: the question is gone and the key stays');
+  b = bench(); a = b.fill(8); a[0].do('start'); for (const p of a.slice(1, 7)) p.do('here'); out(a[0], 7); ok(a.slice(0, 7).every(p => p.v.s === 'role' && p.v.d.stop === null) && a[7].v.s === 'enter', 'the last one who does not answer is sent out: the game starts');
+  out(a[0], 3); ok(b.room.S.list.length === 7 && a[3].v.s === 'role', 'never during a game');
+});
+job('away for two minutes, empty for thirty', ok => {
+  const b = bench(), a = b.fill(6); b.hang(a[5]); ok(a[0].v.d.players[5].out === true, 'a dark window'); b.pass(1.9 * MIN); ok(a[0].v.d.players.length === 6, 'still on the list just before 2 minutes'); b.dial(a[5]); ok(a[5].v.s === 'room' && !a[0].v.d.players[5].out, 'and back in the same place'); b.hang(a[5]); b.pass(2 * MIN + 100); ok(a[0].v.d.players.length === 5, 'gone after 2');
   b.start(a.slice(0, 5)); const s = b.dial(new Phone('Six')); s.enter(); b.start([...a.slice(0, 5), s]); ok(s.v.s === 'role', 'a game'); for (const p of [...a.slice(0, 5), s]) b.hang(p); b.pass(29 * MIN); b.dial(s); ok(s.v.s === 'role', 'the game is still there after 29 minutes'); b.hang(s); b.pass(30 * MIN + 100); b.dial(s); ok(s.v.s === 'enter' && s.v.d.inside === 0 && !s.v.d.playing, 'empty after 30'); ok(b.kept.size === 0, 'the chat is forgotten');
-  const c = bench(), x = c.fill(3); x[0].c.seen = c.t; c.pass(5 * MIN); x[1].tell({ t: 'do', do: 'x' }); ok(x[1].v.d.players[0].out === true, 'a silent phone counts as away'); 
-  const e = bench(), y = e.fill(2); y[0].c.seen = e.t; e.pass(3 * MIN); ok(y[1].v.d.players[0].out === true, 'a silent phone counts as away without anybody doing anything');
+  const c = bench(), x = c.fill(3); x[0].c.seen = c.t; c.pass(2 * MIN); x[1].tell({ t: 'do', do: 'x' }); ok(x[1].v.d.players[0].out === true, 'a silent phone counts as away'); 
+  const e = bench(), y = e.fill(2); y[0].c.seen = e.t; e.pass(2 * MIN); ok(y[1].v.d.players[0].out === true, 'a silent phone counts as away without anybody doing anything');
 });
 job('nobody there: the clock stands still', ok => {
   const b = bench(), a = b.fill(6); b.start(a); a.forEach(p => p.do('ready')); ok(a[0].v.s !== 'role', 'night 1'); b.pass(20000); const left = a[0].v.ends - b.t, n = a[0].v.n; for (const p of a) b.hang(p); b.pass(20 * MIN); b.dial(a[2]);
@@ -187,7 +197,7 @@ job('a restart of the server in the middle', ok => {
     ok(a.every(p => p.v), `${stage}: everybody is back`); if (!a.every(p => p.v)) continue; ok(a.every((p, k) => stage === 'night' || (p.v.s === was[k][0] && p.v.d.me === was[k][1])), `${stage}: the same screens`); ok(a.every((p, k) => p.v.d.role === was[k][3]), `${stage}: the same cards`); ok(a[1].chat.length >= chat, `${stage}: the chat is there`);
     if (['night', 'talk', 'vote'].includes(stage)) { ok(c.until(() => a.every(p => p.v.s === 'end')), `${stage}: the game goes on to its end`); }
   }
-  const b = bench(), a = b.fill(7), c = bench(JSON.parse(b.state), b.t + 1000); c.room.tick(); for (const p of a.slice(0, 6)) c.dial(p); c.pass(11 * MIN); a[0].do('x'); ok(a[0].v.d.players.length === 6, 'who does not come back after a restart is off the list after ten minutes');
+  const b = bench(), a = b.fill(7), c = bench(JSON.parse(b.state), b.t + 1000); c.room.tick(); for (const p of a.slice(0, 6)) c.dial(p); c.pass(11 * MIN); a[0].do('x'); ok(a[0].v.d.players.length === 6, 'who does not come back after a restart is off the list after two minutes');
   const d = bench(), e = d.fill(7); d.start(e); const f = bench(JSON.parse(d.state), d.t + 1000); f.room.tick(); f.dial(e[0]); e[0].do('stop'); ok(e[0].v.s !== 'end', 'after a restart the first who is back cannot stop the game alone');
   const g = bench(), h = g.fill(7); g.start(h); const i = bench(JSON.parse(g.state), g.t + 1000); i.room.tick(); i.pass(20 * MIN); ok(i.room.S.game && i.room.S.game.step === 'cards', 'after a restart with nobody there the clock stands still');
 });
@@ -213,7 +223,7 @@ evening(6, 150); evening(12, 200); evening(27, 200);
 job('the local server: too many messages, moved, away', async ok => {
   const srv = await open(400);
   try {
-    const a = await fill(srv, 7), x = a[6]; for (let k = 0; k < 400; k++) x.tell({ t: 'do', do: 'x' }); ok(await until(() => x.shut), 'too many messages: disconnected'); ok(await until(() => a[0].v.d.players.find(p => p.name === x.name)?.out), 'and shown as away'); await wait(ROOM.away / 400 + 300); a[0].do('x'); await wait(50); ok(a[0].v.d.players.length === 6, 'and off the list after ten minutes');
+    const a = await fill(srv, 7), x = a[6]; for (let k = 0; k < 400; k++) x.tell({ t: 'do', do: 'x' }); ok(await until(() => x.shut), 'too many messages: disconnected'); ok(await until(() => a[0].v.d.players.find(p => p.name === x.name)?.out), 'and shown as away'); await wait(ROOM.away / 400 + 300); a[0].do('x'); await wait(50); ok(a[0].v.d.players.length === 6, 'and off the list after two minutes');
     const twin = new Phone('Twin'); await dial(srv, twin, a[1].token); ok(await until(() => a[1].moved === 1 && a[1].shut), 'the older page is told and closed'); ok(twin.v.s === 'room' && twin.v.d.me === 1, 'the newer one plays');
     const big = new Phone('Big'); await dial(srv, big); big.out('x'.repeat(3000)); ok(await until(() => big.shut), 'too long a message: disconnected');
     const web = async (p, want) => { const r = await fetch(`http://127.0.0.1:${srv.port}${p}`); const t = await r.text(); ok(r.status === want, `${p} gives ${r.status}`); return t; }; await web('/ok', 200); await web('/server/local.js', 404); await web('/assets/..%2fserver%2flocal.js', 404); await web('/assets/roles.js', 200); const before = crashes.length; await fetch(`http://127.0.0.1:${srv.port}/%`, { signal: AbortSignal.timeout(500) }).catch(() => {}); ok(crashes.length === before, `the address /% stops the whole server: ${crashes.slice(before)}`);
