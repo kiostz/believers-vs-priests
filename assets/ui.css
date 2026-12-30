@@ -75,7 +75,7 @@ button.win { cursor: pointer; }
 .solo .win { width: 160px; } .solo .win canvas { width: 160px; height: 176px; } .solo.one .win { width: 200px; } .solo.one .win canvas { width: 200px; height: 220px; }
 .dense.many .win canvas { height: 48px; object-fit: cover; object-position: 50% 100%; } .dense.many .win-name { margin-top: -6px; position: relative; }
 .win-name { display: block; line-height: 24px; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 2px 2px 0 #120c1a, -2px 0 0 #120c1a, 2px 0 0 #120c1a, 0 -2px 0 #120c1a, 0 2px 0 #120c1a; }
-.win.out .win-name { color: #a9aed8; }
+.win.out .win-name { color: #a9aed8; } .win.out .win-name.is-red { color: var(--red); } .win.out .win-name.is-blue { color: var(--blue); } .win.out .win-name.is-grey { color: var(--grey); }
 .win.speaking .win-name { color: var(--gold); }
 .win.picked::before { content: ""; position: absolute; left: calc(50% - 40px); top: -4px; width: 80px; height: 94px; background: var(--pick) center / 80px 94px no-repeat; image-rendering: pixelated; pointer-events: none; }
 .dense .win.picked::before { left: calc(50% - 32px); top: -4px; width: 64px; height: 64px; background: var(--pick-s) center / 64px 64px no-repeat; }
