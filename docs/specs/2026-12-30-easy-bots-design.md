@@ -62,7 +62,7 @@ A bot is given only the view that a person in its seat would get, and what that 
 
 **Never in the way.**
 
-- When more than half of the awake people are ready to vote, all awake bots are ready too. If no person is awake, the bots are ready once they have said their lines.
+- When more than half of the awake people are ready to vote, all awake bots are ready too, so the vote starts 10 seconds after the last person is ready. If no person is awake, the bots are ready once they have said their lines.
 - Bots do not count in "Stop this game", neither as votes nor in the total.
 - While no person is connected, the clock stands still and the bots do nothing.
 

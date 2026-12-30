@@ -119,11 +119,13 @@ for (let round = 0; Date.now() - START < 13000 && (round < 4 || Date.now() - STA
 }
 
 /* ---------- part 2: the room ---------- */
+/* The last one who acts at night makes the clock shorter for everybody. That message may change nothing else. */
+const clock = x => { const [was, is] = [x.was, x.is].map(t => t && JSON.parse(t)); if (!was || !is || !(is.ends < was.ends)) return false; note('shorter clocks'); return json({ ...was, ends: 0, now: 0 }) === json({ ...is, ends: 0, now: 0 }); };
 const table = n => {
   const w = { now: 1e9, alarm: null, all: [], kept: new Map(), sent: 0 };
   const io = {
     now: () => w.now, rnd, token: () => Array.from({ length: 48 }, () => 'abcdef0123456789'[rnd(16)]).join(''), conns: () => w.all.filter(c => c.open), seen: c => (c.quiet ? c.at : w.now),
-    send: (c, text) => { const m = JSON.parse(text), g = w.room.S.game; c.got.push(text); if (m.t === 'whisper') { note('whispers delivered'); const k = g ? g.ids.indexOf(c.me) : -1; if (!g || g.step !== 'night' || !g.night.pack.includes(k)) fault('a whisper reaches somebody who is not an attacker', `${g && g.seats[k] ? g.seats[k].role : 'at the door'} in step ${g && g.step}: ${text}`); if (g && m.lines.some(l => l.r !== g.round)) fault('whispers of an earlier night are sent', text); } },
+    send: (c, text) => { const m = JSON.parse(text), g = w.room.S.game; c.got.push(text); if (m.t === 'view') { c.was = c.is; c.is = text; } if (m.t === 'whisper') { note('whispers delivered'); const k = g ? g.ids.indexOf(c.me) : -1; if (!g || g.step !== 'night' || !g.night.pack.includes(k)) fault('a whisper reaches somebody who is not an attacker', `${g && g.seats[k] ? g.seats[k].role : 'at the door'} in step ${g && g.step}: ${text}`); if (g && m.lines.some(l => l.r !== g.round)) fault('whispers of an earlier night are sent', text); } },
     drop: c => { c.open = false; }, save: t => { w.saved = t; }, line: (id, t) => w.kept.set(id, t), lines: () => [...w.kept.keys()].sort().map(k => w.kept.get(k)), clear: () => w.kept.clear(), wipe: () => w.kept.clear(), wake: ms => { w.alarm = ms; },
   };
   w.room = new Room(io); w.open = (ip = '1') => { const c = { me: null, ok: false, ip, open: true, got: [], keep() {}, at: w.now }; w.all.push(c); return c; };
@@ -154,7 +156,7 @@ for (const n of [6, 9, 11, 13, 15, 18, 22, 27]) for (let turn = 0; turn < 3 && D
       }
       const o = chance(12) ? { t: 'say', n: g.n, text: 'Hello ' + k } : ask(g, k), got = w.because(() => w.say(c, o)).filter(x => x !== c); if (!SECRET.includes(step) || !S().game || g.n !== now) continue;
       note('actions at night through the room');
-      for (const x of got) { const j = w.seat(x); if ((pack.includes(k) && pack.includes(j)) || (!medium && g.medium && j === g.mediumSeat)) continue; fault(`the phone of ${g.seats[j] ? g.seats[j].role : 'somebody at the door'} gets a message when ${role} acts in step ${step}`, `${json(o)} -> ${x.got.at(-1).slice(0, 420)}`); }
+      for (const x of got) { const j = w.seat(x); if ((pack.includes(k) && pack.includes(j)) || (!medium && g.medium && j === g.mediumSeat) || clock(x)) continue; fault(`the phone of ${g.seats[j] ? g.seats[j].role : 'somebody at the door'} gets a message when ${role} acts in step ${step}`, `${json(o)} -> ${x.got.at(-1).slice(0, 420)}`); }
     }
     if (S().game && g.n === now && g.ends) w.pass(Math.max(0, g.ends - w.now)); if (chance(20)) w.check();
   }
@@ -177,11 +179,11 @@ for (const n of [6, 9, 11, 13, 15, 18, 22, 27]) for (let turn = 0; turn < 3 && D
 
 /* ---------- part 3: nonsense and cheating ---------- */
 {
-  const w = table(9), S = w.room.S, T = ['hello', 'enter', 'back', 'mix', 'suggest', 'minutes', 'say', 'pick', 'do', 'alive', '__proto__', 'constructor', undefined, 5, {}, []], F = ['v', 'token', 'name', 'look', 'code', 'counts', 'minutes', 'n', 'text', 'seat', 'do'], DO = ['addbot', 'kick', 'start', 'here', 'without', 'wait', 'ask', 'hold', 'give', 'replay', 'stop', 'ready', ...DOS];
+  const w = table(9), S = w.room.S, T = ['hello', 'enter', 'back', 'mix', 'suggest', 'minutes', 'pace', 'say', 'pick', 'do', 'alive', '__proto__', 'constructor', undefined, 5, {}, []], F = ['v', 'token', 'name', 'look', 'code', 'counts', 'minutes', 'what', 'seconds', 'n', 'text', 'seat', 'do'], DO = ['addbot', 'kick', 'start', 'here', 'without', 'wait', 'ask', 'hold', 'give', 'replay', 'stop', 'ready', ...DOS];
   const one = c => { const o = { t: any(T) }; for (const f of F) if (chance(55)) o[f] = any(ODD); if (o.t === 'do' && chance(80)) o.do = any(DO.filter(d => d !== 'start' && d !== 'stop')); if (w.room.S.game && chance(60)) o.n = w.room.S.game.n; if (o.t === 'hello') delete o.token; return o; };
   // without the key
   const poor = w.players[3]; for (const d of ['start', 'without', 'wait', 'hold', 'give', 'addbot', 'kick']) { const was = json([S.key, S.roll, S.game, S.list.length]); w.say(poor, { t: 'do', do: d, seat: 3 }); if (json([S.key, S.roll, S.game, S.list.length]) !== was) fault(`"${d}" works without the key`, ''); }
-  for (const o of [{ t: 'mix', counts: { priest: 5 } }, { t: 'minutes', minutes: 9 }, { t: 'suggest' }]) { const was = json([S.mix, S.minutes]); w.say(poor, o); if (json([S.mix, S.minutes]) !== was) fault(`"${o.t}" works without the key`, ''); }
+  for (const o of [{ t: 'mix', counts: { priest: 5 } }, { t: 'minutes', minutes: 9 }, { t: 'pace', what: 'choose', seconds: 60 }, { t: 'suggest' }]) { const was = json([S.mix, S.minutes, S.pace]); w.say(poor, o); if (json([S.mix, S.minutes, S.pace]) !== was) fault(`"${o.t}" works without the key`, ''); }
   // raw texts, from somebody who has only just connected and from a player
   const raw = ['', '{', 'null', '1', '"x"', '[]', '[[]]', '{}', '{"t":null}', '{"__proto__":{"t":"hello","v":1}}', '{"t":"hello","v":{"toString":1,"valueOf":1}}', '{"t":"hello","v":[1]}', '{"t":"hello","v":1,"token":{"a":1}}', '{"t":"hello","v":1,"token":"__proto__"}', '{"t":"enter","name":{"toString":1,"valueOf":1}}', '{"t":"enter","name":[["a"]]}', '{"t":"back","code":{"toString":1,"valueOf":1}}', '{"t":"back","code":""}', '{"t":"do","do":"give","seat":{"toString":1,"valueOf":1}}', '{"t":"do","do":"give","seat":"__proto__"}', '{"t":"do","do":{"toString":1}}', '{"t":"mix","counts":[1,2]}', '{"t":"mix","counts":{"__proto__":{"priest":3},"priest":1e99}}', '{"t":"minutes","minutes":1e99}', '['.repeat(2000), `{"t":"enter","name":${'['.repeat(900)}${']'.repeat(900)}}`];
   for (const text of raw) { const c = w.open(); w.say(c, text); w.say(c, { t: 'hello', v: 1 }); w.say(c, text); c.open = false; w.room.closed(c); w.now += 20000; w.say(w.players[4], text); }

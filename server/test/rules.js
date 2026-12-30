@@ -57,12 +57,12 @@ group('which mixes may start, and Believers who come and go', () => {
 });
 
 /* ---------- 7.4, main part ---------- */
-group('attack: most stones, level goes to the one that stood longer', () => {
+group('attack: most stones, a tie goes to the player who was chosen first', () => {
   const hit = (...moves) => { const g = night(); for (const [i, k] of moves) pick(g, i, k); over(g); return g.night.hit; };
   is(hit([P1, B1], [P2, B2]), B1, '1:1, B1 first'); is(hit([P1, B2], [P2, B1]), B2, '1:1, B2 first');
   is(hit([P1, B1], [P2, B2], [P1, B3], [P1, B1]), B2, 'a break starts the time again');
-  is(hit([P1, B1], [P2, B2], [P3, B2], [CA, B1]), B2, '2:2, B2 had two first'); is(hit([P1, B2], [P2, B1], [P3, B1], [CA, B2]), B1, '2:2, B1 had two first');
-  is(hit([P1, B1], [P2, B1], [P3, B2], [CA, B2], [P1, B3], [P1, B1]), B2, '2:2 after a break of B1'); is(hit([P1, B2], [P2, B1], [P3, B1]), B1, 'more stones win');
+  is(hit([P1, B1], [P2, B2], [P3, B2], [CA, B1]), B1, '2:2, B1 was chosen first'); is(hit([P1, B2], [P2, B1], [P3, B1], [CA, B2]), B2, '2:2, B2 was chosen first');
+  is(hit([P1, B1], [P2, B1], [P3, B2], [CA, B2], [P1, B3], [P1, B1]), B1, '2:2, and one stone never left B1'); is(hit([P1, B1], [P2, B2], [P1, B3], [P1, B1]), B2, '1:1 after a break of B1'); is(hit([P1, B2], [P2, B1], [P3, B1]), B1, 'more stones win');
   is(hit(), null, 'no stones'); is(hit([P1, B1], [P1, null]), null, 'the only stone taken back');
   const g = night(); pick(g, P1, B1); no(pick(g, P1, B1), 'same window again'); no(say(g, P2, 'attack'), 'lock without a stone'); yes(say(g, P1, 'attack'), 'lock'); no(pick(g, P1, B2), 'a locked stone moves'); pick(g, P2, B2); over(g); is(g.night.hit, B1, 'locked or not is the same');
 });
@@ -174,7 +174,7 @@ group('the vote', () => {
   g = pass(night(), 'vote'); for (const i of awake(g)) { is(g.step, 'vote', 'not over yet'); pick(g, i, NOBODY); say(g, i, 'done'); } is([g.step, g.tally.nobody], ['result', 18], 'all done');
   g = use(night(3), JU, J); pass(g, 'vote'); g.vote.on[J] = P1; over(g); is([g.tally.out, g.tally.stones], [null, {}], 'Jesus on the cross is not counted');
   g = use(night(3), JU, J); pass(g, 'vote'); for (const i of awake(g)) { if (i !== J) pick(g, i, NOBODY); say(g, i, 'done'); } is(g.step, 'result', 'Jesus on the cross counts as done');
-  g = pass(night(), 'talk'); awake(g).slice(0, 9).forEach(i => say(g, i, 'vote')); no(g.last, 'half are ready'); no(say(g, 0, 'vote'), 'ready twice'); say(g, 9, 'vote'); yes(g.last, 'more than half are ready');
+  g = pass(night(), 'talk'); awake(g).slice(0, 9).forEach(i => say(g, i, 'vote')); no(g.last, 'half are ready'); no(say(g, 0, 'vote'), 'ready twice'); say(g, 9, 'vote'); yes(g.last, 'more than half are ready'); yes(say(g, awake(g).find(i => !g.ready.includes(i)), 'vote'), 'the others can still say that they are ready');
 });
 
 /* ---------- 7.7 ---------- */
@@ -220,9 +220,10 @@ group('Nicodemus, King Saul and the Medium', () => {
 /* ---------- the steps ---------- */
 group('the length of every step', () => {
   const len = (round, roles = CAST, change) => { const g = make(roles); if (change) change(g); return night(round, g).len; }, plain = 'samuel peter samson priest believer believer believer';
-  is(make(CAST).len, 60, 'cards'); is([1, 2, 3, 4].map(r => len(r)), [60, 45, 60, 45], 'nights with Jesus'); is([1, 2, 3, 4].map(r => len(r, plain)), [60, 45, 45, 45], 'nights without Jesus'); is(len(3, CAST, g => down(g, J)), 60, 'night 3, Jesus asleep');
-  const g = night(3); pick(g, P1, SM); over(g); is([g.step, g.len], ['late', 30], 'end of the night'); say(g, JU, 'use'); over(g); is([g.step, g.len], ['event', 40], 'event'); over(g); is([g.step, g.len], ['answer', 10], 'answer'); over(g); is([g.step, g.len], ['news', 8], 'news'); over(g); is([g.step, g.len], ['samson', 30], 'Samson'); over(g); is([g.step, g.len], ['news', 8], 'news of Samson');
-  over(g); is([g.step, g.len], ['talk', 300], 'talk'); over(g); is([g.step, g.len], ['vote', 45], 'vote'); over(g); is([g.step, g.len], ['result', 10], 'result'); for (const m of [1, 10]) is(pass(night(1, make(CAST, m)), 'talk').len, m * 60, `talk of ${m} minutes`); is(TIMES.last, 20, 'last word');
+  is(make(CAST).len, 60, 'cards'); is([1, 2, 3, 4].map(r => len(r)), [45, 30, 45, 30], 'nights with Jesus'); is([1, 2, 3, 4].map(r => len(r, plain)), [45, 30, 30, 30], 'nights without Jesus'); is(len(3, CAST, g => down(g, J)), 45, 'night 3, Jesus asleep');
+  const g = night(3); pick(g, P1, SM); over(g); is([g.step, g.len], ['late', 30], 'end of the night'); say(g, JU, 'use'); over(g); is([g.step, g.len], ['event', 30], 'event'); over(g); is([g.step, g.len], ['answer', 10], 'answer'); over(g); is([g.step, g.len], ['news', 8], 'news'); over(g); is([g.step, g.len], ['samson', 30], 'Samson'); over(g); is([g.step, g.len], ['news', 8], 'news of Samson');
+  over(g); is([g.step, g.len], ['talk', 300], 'talk'); over(g); is([g.step, g.len], ['vote', 30], 'vote'); over(g); is([g.step, g.len], ['result', 10], 'result'); for (const m of [1, 10]) is(pass(night(1, make(CAST, m)), 'talk').len, m * 60, `talk of ${m} minutes`); is(TIMES.last, 20, 'last word');
+  const slow = { choose: 60, done: 5, ready: 25 }, h = make(CAST); h.pace = slow; const w = night(3, h); is(w.len, 75, 'own time: night with a passage'); pick(w, P1, SM); over(w); is([w.step, w.len], ['late', 60], 'own time: end of the night'); say(w, JU, 'use'); over(w); is([w.step, w.len], ['event', 60], 'own time: event'); pass(w, 'vote'); is(w.len, 60, 'own time: vote');
 });
 group('which nights have the end-of-the-night step', () => {
   const late = (roles, round, change) => { const g = make(roles); if (change) change(g); night(round, g); over(g); return g.step === 'late'; }, all = { saul: 1, nicodemus: 1, judas: 1, caiaphas: 1 }, plain = 'samuel peter samson priest believer believer believer', nine = 'jesus nicodemus samuel peter samson priest priest believer believer';
@@ -247,8 +248,8 @@ const play = (size, rnd, careful) => {
   const team = i => { const r = role(i); return r === 'saul' ? 'grey' : r === 'nicodemus' ? (M.blue ? 'blue' : 'red') : ['priest', 'medium', 'caiaphas', 'judas'].includes(r) ? 'red' : 'blue'; }, up = () => all.filter(i => M.up[i]);
   const fall = (i, how) => { need(M.up[i], `seat ${i} falls asleep twice without waking`); M.up[i] = false; M.at[i] = g.round * 2 + (M.evening ? 1 : 0); M.moved = true; if (i === J) M.back = ['save', 'vote', 'cross'].includes(how) || M.kiss === g.round ? g.round + 3 : 0; if (role(i) === 'samson' && how !== 'taken') M.falling = true; if (role(i) === 'stephen' && how === 'vote') M.shield = g.round + 1; };
   const count = () => { const n = s => up().filter(i => team(i) === s).length; return !n('red') ? 'blue' : n('red') >= n('blue') ? 'red' : ''; }, rising = () => J >= 0 && !M.up[J] && M.back === g.round;
-  /* Level stones: since when a window has had at least this many. One stone more for a moment is no break. */
-  const hit = () => { const P = M.past; if (!P.length) return null; const now = P[P.length - 1], top = Math.max(...now); if (!top) return null; const since = k => { let t = P.length - 1; while (t > 0 && P[t - 1][k] >= top) t--; return t; }; return all.filter(k => now[k] === top).sort((a, b) => since(a) - since(b))[0]; };
+  /* Level stones: since when a window has had stones without a break. */
+  const hit = () => { const P = M.past; if (!P.length) return null; const now = P[P.length - 1], top = Math.max(...now); if (!top) return null; const since = k => { let t = P.length - 1; while (t > 0 && P[t - 1][k] > 0) t--; return t; }; return all.filter(k => now[k] === top).sort((a, b) => since(a) - since(b))[0]; };
   const look = from => { // a new step has begun: is it the right one, and did the right thing happen?
     const s = g.step;
     if (s === 'night') { if (from !== 'cards') need(from === 'result' || from === 'news', `night after ${from}`); need(!M.falling && !(M.kiss === g.round - 1 && J >= 0 && M.up[J]), 'something was left out in the evening'); need(from === 'cards' || !count(), 'the game should be over'); if (from !== 'cards') { M.quiet = M.moved ? 0 : M.quiet + 1; need(M.quiet < 3 && g.round <= 40, 'the game should have ended without a winner'); }

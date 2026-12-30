@@ -42,7 +42,7 @@ The cards, the script and our conversation left these open. You do not have to c
 15. The third day gets its own Bible passage, Matthew 28:5-6. Everybody sees who is back, but the game does not say which of the two is Jesus. Whoever counts the days can tell.
 16. If Jesus is asleep on night 3, Jesus never sees the list.
 17. The suggested roles for each group size (section 7.3). Jesus is in from 9 players, because smaller games are mostly over before night 3. Big games have up to 8 Priests, more than your 5 printed cards.
-18. The times: 45 seconds for the night's choices, 30 for the questions at the end of the night, 50 for each special skill, 30 for Samson, 5 minutes to talk (1 to 10 can be set), 45 seconds to vote.
+18. The times: 30 seconds for every choice (the night, the questions at the end of the night, each special skill, Samson, the vote) and 5 minutes to talk. A part of the night ends 3 seconds after the last choice, and the vote starts 10 seconds after everybody is ready. The key holder can set all of these.
 19. The talk ends early when more than half of those awake press "Ready to vote".
 20. Whoever comes in first has the key, chooses the roles and starts. The key can be given away, and anybody can ask for it.
 21. After Start everybody taps "I am here". Whoever does not gets no card.
@@ -166,13 +166,13 @@ The steps, with their lengths ★18 and the screens of `assets/screens.js`. All 
 |---|---|---|---|
 | Are you there? | until all have tapped, 20 s at most | | a small window with "I am here", on top of `room` or of the last `end` |
 | Cards | until all are ready, 60 s at most | `role` | |
-| Night, main part | 45 s; 60 s on night 1, and on night 3 if Jesus is in the game, because these open with a passage | `priests`, `pick` (Peter, Samuel, whom Jesus wakes), `sees` (Jesus on night 3) | `idle` |
+| Night, main part | 30 s; 45 s on night 1, and on night 3 if Jesus is in the game, because these open with a passage, and then never under 15 s | `priests`, `pick` (Peter, Samuel, whom Jesus wakes), `sees` (Jesus on night 3) | `idle` |
 | The end of the night | 30 s | `save` (Jesus), `late` with the question (special skills) | `late`, waiting |
-| Special event, one for each "Use it tonight" | two steps: 40 s to read and choose, then 10 s for the answer | `pick` with the passage on top; in the second step also `sees` for a new Medium | `late` with the passage |
+| Special event, one for each "Use it tonight" | two steps: 30 s to read and choose, then 3 s for the answer | `pick` with the passage on top; in the second step also `sees` for a new Medium | `late` with the passage |
 | News | 8 s each; 15 s when Jesus rises | | `morning`, `rise` |
 | Samson chooses | 30 s | `pick` | `late`, Samson's version |
 | Talk | 5 minutes, or 1 to 10 as set in the room | `talk`, on a wide window `desk` | sleepers: `asleep` |
-| Vote | until all have pressed Done, 45 s at most | `vote` | sleepers: `vote` without a choice |
+| Vote | until all have pressed Done, 30 s at most | `vote` | sleepers: `vote` without a choice |
 | Votes are shown | 10 s | | `vote` with the result |
 | End | until you press "Play again" | | `end` |
 
@@ -180,9 +180,13 @@ Every step at night has a **fixed length**, whether or not somebody acts, is asl
 
 **Whoever has finished** sees what everybody else sees in this step, with one line about their own choice, until the step ends. The same is shown to somebody who comes back in the middle of a step after acting.
 
-**Ready to vote** ★19. During the talk every awake player can press "Ready to vote". When more than half of the awake players have done so, the clock drops to 20 seconds, enough for a last word. It does not wait for all of them, because one lost phone would hold everybody up. It cannot be taken back.
+**Ready to vote** ★19. During the talk every awake player can press "Ready to vote". When more than half of the awake players have done so, the clock drops to 20 seconds, enough for a last word. It does not wait for all of them, because one lost phone would hold everybody up. The others can still press it, and when everybody has, the vote starts 10 seconds later. It cannot be taken back.
 
-A night takes about 1 minute in games without Jesus and special skills, otherwise 1½ to 2 minutes on average and 5 at most. Expected length of a game with 5 minutes of talk: 15 to 20 minutes with 6 to 8 players, 25 to 40 with 9 to 13, about 50 with 16, 65 with 20 and 80 with 27. One game in ten takes half as long again.
+**Ending early** (owner's decision, 2026-12-30). As soon as everybody who is asked has chosen, the part of the night ends 3 seconds later. The same goes for Samson's choice. The clock then gets shorter on every phone at once, and that message changes nothing else. A very short part can therefore tell that nobody was asked, for example because the owner of a skill is asleep; the owner knows this and prefers the speed.
+
+**The times of the key holder** (owner's pick, 2026-12-30: [mockup](../mockups/times-of-the-key-holder.html)). On the screen with the roles, next to the minutes to talk: seconds to choose (30; 15 to 90 in steps of 5), wait when all are done (3; 1 to 10), vote starts after (10; 5 to 30 in steps of 5). They apply from the next game on. Everybody can read them. If the vote is set to start after more than 20 seconds, the clock also drops to that number instead of 20 when more than half are ready.
+
+With quick players the main part of a night takes about 16 seconds, the end of the night 12 and each special skill 16. Expected length with the longer times of before of a game with 5 minutes of talk: 15 to 20 minutes with 6 to 8 players, 25 to 40 with 9 to 13, about 50 with 16, 65 with 20 and 80 with 27. One game in ten takes half as long again.
 
 ## 7. The rules
 
@@ -263,7 +267,7 @@ Before night 1 everybody sees which roles are in the game and how many of each, 
 **Main part.** Everybody chooses at the same time ★29. Nobody falls asleep before dawn, so whoever is attacked tonight can still use a skill tonight ★29.
 
 - Night 1 opens on every phone with the first passage, night 3 with the third-night passage if Jesus is in the game ★43. Whoever has something to do reads it first and then "opens their eyes".
-- **The attackers** see who belongs to them, not who is Caiaphas or the Medium ★30, and can write to each other, only during this part. Each lays one stone on a window and can move it; the others see it at once. "Attack" locks it. When time runs out, the stones count as they lie, locked or not. The player with the most stones is attacked; if two or more are level, the one that has had at least that many stones longest without a break ★30. No stones, no attack. They may choose any awake player who is not an attacker. If that player is Judas, Nicodemus or King Saul, the game says nothing, before or after ★31.
+- **The attackers** see who belongs to them, not who is Caiaphas or the Medium ★30, and can write to each other, only during this part. Each lays one stone on a window and can move it; the others see it at once. "Attack" locks it. When time runs out, the stones count as they lie, locked or not. The player with the most stones is attacked; if two or more are level, the one of them who was chosen first and has had a stone ever since (owner's decision, 2026-12-30). No stones, no attack. They may choose any awake player who is not an attacker. If that player is Judas, Nicodemus or King Saul, the game says nothing, before or after ★31.
 - **Judas as the only attacker** ★3 gets the same screen, reads that all the priests are asleep, and may choose any other awake player.
 - **Peter** chooses whom to guard. The choice is final. If Peter guarded nobody last night, everybody else can be chosen.
 - **Samuel** chooses whom to check and sees the answer at once. The first line that fits counts:
@@ -280,7 +284,7 @@ Before night 1 everybody sees which roles are in the game and how many of each, 
 - **Jesus is asked**, from night 3. If tonight's attack would put another player to sleep, and Jesus is awake, Jesus sees that player's name and may say yes. The screen adds that the attackers will then know who Jesus is. In every other case (no attack, guarded, Stephen's effect, or the attack is on Jesus) it only says that nobody can be saved tonight, not why ★35. After a yes, Jesus falls asleep at dawn in that player's place. The player is not told ★35.
 - **The special skills.** Whoever is awake and still has a special skill is asked: "Use it tonight" or "Not tonight". Judas is asked from night 3. King Saul is asked every night, also after the Medium has come ★12; otherwise the first night without that passage would tell everybody that it has worked.
 
-This step takes place on every night from night 3 on if Jesus is in the game, and on every night on which at least one special skill that was dealt is not used up yet. King Saul's is never used up. Whether the owner of a skill is awake makes no difference, so the step tells nothing.
+This step takes place on every night from night 3 on if Jesus is in the game, and on every night on which at least one special skill that was dealt is not used up yet. King Saul's is never used up. Whether the owner of a skill is awake makes no difference to the step itself, only to how soon it ends (see "Ending early").
 
 **Special events.** One for each "Use it tonight", in this order: King Saul, Nicodemus, Judas, Caiaphas. Every phone shows the passage of that skill, so everybody knows which skill is being used, but not by whom and with what result (owner's decision: a special event). Only the player who acts chooses and gets the answer:
 
@@ -415,7 +419,7 @@ Phone to server, as JSON, at most 2 KB each:
 | `hello` with the page's version and, if there is one, the seat's secret token | always the first message |
 | `enter` with name and look | at the door, or from inside to change them; the place in the list stays |
 | `back` with a seat code | at the door |
-| `mix`, `minutes`, `start`, `give` with a place in the list | key holder only. `mix` is the whole mix, sent at every tap |
+| `mix`, `minutes`, `pace`, `start`, `give` with a place in the list | key holder only. `mix` is the whole mix, sent at every tap; `pace` names one time and its new number of seconds |
 | `ask`, `here` | ask for the key; "I am here" |
 | `pick` with a seat, or nobody | a choice that others may see or that counts when time runs out: stones of the attackers, votes |
 | `do` with the name of the button and, where needed, a seat | everything final: ready, attack, act, save, use, keep, sleep, done, vote (ready to vote), stop, replay |

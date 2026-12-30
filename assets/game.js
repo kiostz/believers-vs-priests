@@ -98,6 +98,7 @@ const fit = () => { // at least 360 pixels wide, and never behind the keyboard
 const deed = (act, more) => send({ t: 'do', do: act, n: V.n, ...more });
 const enter = () => { const f = el.querySelector('input[name=name]'); if (f) D.name = f.value; store.set('name', D.name); store.set('look', D.look); if (!D.name.trim()) { D.problem = 'empty'; draw(); return; } if (V && V.s === 'room') P = {}; if (!send({ t: 'enter', name: D.name, look: D.look })) inside = true; /* not connected yet: it walks in by itself */ };
 const mix = f => { const c = { ...(P.counts || V.d.counts) }; f(c); P.counts = c; send({ t: 'mix', counts: c }); clearTimeout(P.t); P.t = setTimeout(() => { P.counts = null; draw(); }, 1500); };
+const pace = (what, way) => send({ t: 'pace', what, seconds: V.d.pace[what] + way * (what === 'done' ? 1 : 5) });
 const guest = () => ({ seat: V.d.players.findIndex(p => p.name === L.data.name), name: L.data.name }); // the list may have moved since the window was tapped
 const DO = {
   letters: () => { const k = UI.LETTERS[(UI.LETTERS.indexOf(store.get('letters') || 'pixel') + 1) % 3]; store.set('letters', k); UI.letters(k); },
@@ -108,6 +109,7 @@ const DO = {
   roles: () => { P = { roles: true }; }, suggest: () => { P.counts = null; send({ t: 'suggest' }); },
   flip: r => mix(c => { c[r] = c[r] ? 0 : 1; }), more: r => mix(c => { c[r] = Math.min(SCREENS.MAX[r], (c[r] || 0) + 1); }), less: r => mix(c => { c[r] = Math.max(r === 'priest' ? 1 : 0, (c[r] || 0) - 1); }),
   longer: () => send({ t: 'minutes', minutes: V.d.minutes + 1 }), shorter: () => send({ t: 'minutes', minutes: V.d.minutes - 1 }),
+  faster: k => pace(k, 1), slower: k => pace(k, -1),
   read: r => { L.peek = V.d.role && r === V.d.role ? true : r; }, card: () => { L.peek = !L.peek; },
   turn: () => { L.face = !L.face; L.seen = true; }, open: () => { L.opened = true; }, again: () => { clearTimeout(L.t); flicker(); },
   nobody: () => { V.d.picked = -1; send({ t: 'pick', n: V.n, seat: -1 }); },
@@ -122,7 +124,7 @@ el.addEventListener('click', e => {
   if (b.matches('.win[data-i]')) {
     const i = +b.dataset.i; if (V.s === 'room') { if (i === V.d.me) { P = { door: true }; D.problem = ''; D.name = V.d.players[i].name; D.look = V.d.players[i].look; } else if (V.d.me === V.d.host) { L.box = 'guest'; L.data = { name: V.d.players[i].name, out: V.d.players[i].out, bot: V.d.players[i].bot }; } }
     else if (V.s === 'pick') L.picked = i; else if (V.s === 'priests' || V.s === 'vote') { V.d.picked = i; send({ t: 'pick', n: V.n, seat: i }); }
-  } else { const act = b.dataset.do; if (!act || act === 'say') return; if (DO[act]) DO[act](b.dataset.role); else deed(act); }
+  } else { const act = b.dataset.do; if (!act || act === 'say') return; if (DO[act]) DO[act](b.dataset.role || b.dataset.pace); else deed(act); }
   draw();
 });
 el.addEventListener('submit', e => { e.preventDefault(); const f = e.target.querySelector('input'), text = plain(f.value); if (!text || !V || (text === sent && L.via === ws && Date.now() - L.said < 5000)) return; /* it is on its way */ if (send({ t: 'say', n: V.n, text })) { sent = text; L.said = Date.now(); L.via = ws; } });

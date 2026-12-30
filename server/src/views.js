@@ -51,7 +51,7 @@ export const view = (g, i, o = {}) => {
       const pack = N.pack, marks = Object.fromEntries(pack.map(k => [k, { tag: 'hood', camp: 'red' }])), open = pack.filter(k => !N.locked.includes(k)), votes = {};
       if (g.medium && r !== 'judas' && S >= 0) marks[S] = { tag: 'eye', camp: 'blue' };
       for (const k in N.stones) votes[N.stones[k]] = (votes[N.stones[k]] || 0) + 1;
-      const all = pack.length === 1 ? 'You attack alone tonight.' : `The attackers are ${list(['you', ...names(g, pack.filter(k => k !== i))])}. The most stones decide.`;
+      const all = pack.length === 1 ? 'You attack alone tonight.' : `The attackers are ${list(['you', ...names(g, pack.filter(k => k !== i))])}. The most stones decide. If it is a tie, whoever was chosen first.`;
       const hit = open.length ? null : target(N);
       return ['priests', { ...b, passage: verse, players: wall(marks, targets(g, i, 'attack')), picked: N.stones[i] ?? null, votes, ask: r === 'judas' ? 'Judas, all the priests are asleep. The attack is yours now.' : pack.length === 1 ? 'Open your eyes. You are the only attacker. Who will you attack?' : '', intro: `${all} When time runs out, your stone counts.`, waiting: !N.locked.includes(i) ? 0 : open.length === 1 ? name(open[0]) : open.length, done: hit == null ? '' : `The attack is on ${name(hit)}` }];
     }

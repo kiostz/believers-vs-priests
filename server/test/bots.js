@@ -97,11 +97,49 @@ job('the roll call with bots', ok => {
   b = bench(); a = b.dial('Ann'); c = b.dial('Ben'); b.add(a, 25); b.hang(c); a.do('start'); if (a.v.d.box !== 'missing') b.pass(ROOM.roll + 100); a.do('wait'); ok(!a.v.d.box, 'the key holder waits'); const f = b.dial('Eve'); ok(f.v.d.box === 'here' && !a.v.d.box, 'somebody takes the place of a bot and is asked first');
 });
 job('at night nobody gets a message when a bot takes over or acts', ok => {
-  let n = 0; for (let r = 0; r < 40; r++) { const b = bench(), a = b.dial('Ann'), c = b.dial('Cleo'), e = b.dial('Eve'); b.add(a, 9); b.start(a, c, e); for (const p of [a, c, e]) p.do('ready'); if (!b.until(() => b.g.step === 'night')) continue; b.hang(c); c.off = b.t; if (!b.until(() => !b.g || (b.g.step === 'night' && b.t - c.off > ROOM.bot), 40 * MIN) || !b.g) continue; for (const [p, k] of [[a, 0], [e, 2]]) { if (b.g.night.pack.includes(k)) continue; const was = p.got.length, turn = b.g.n; while (b.g && b.g.n === turn && b.g.ends - b.t > 1500) b.pass(1000); n++; ok(p.got.length === was, 'a message at night'); } }
+  let n = 0; for (let r = 0; r < 40; r++) { const b = bench(), a = b.dial('Ann'), c = b.dial('Cleo'), e = b.dial('Eve'); b.add(a, 9); b.start(a, c, e); for (const p of [a, c, e]) p.do('ready'); if (!b.until(() => b.g.step === 'night')) continue; b.hang(c); c.off = b.t; if (!b.until(() => !b.g || (b.g.step === 'night' && b.t - c.off > ROOM.bot), 40 * MIN) || !b.g) continue; for (const [p, k] of [[a, 0], [e, 2]]) { if (b.g.night.pack.includes(k)) continue; const was = p.got.length, turn = b.g.n; while (b.g && b.g.n === turn && b.g.ends - b.t > 1500) b.pass(1000); n++; const more = p.got.slice(was), before = p.got.slice(0, was).findLast(m => m.t === 'view'), same = m => json({ ...m, ends: 0, now: 0 }); ok(!more.length || (more.length === 1 && more[0].ends < before.ends && same(more[0]) === same(before)), 'a message at night that is more than a shorter clock'); } }
   ok(n > 5, `nights looked at (${n})`);
 });
 job('nobody there: the bots wait too', ok => {
   const b = bench(), a = b.dial('Ann'); b.add(a, 7); b.start(a); b.until(() => b.g.step === 'night'); b.hang(a); const was = json([b.g.n, b.g.night]); b.pass(20 * MIN); ok(json([b.g.n, b.g.night]) === was, 'nothing happens'); const back = b.dial(null, a.token); ok(back.v.d.me === 0, 'back'); ok(json([b.g.n, b.g.night]) === was, 'and not everything at once'); ok(b.until(() => !b.g), 'then the game goes on to its end');
+});
+job('the vote starts 10 seconds after everybody is ready', ok => {
+  const talk = (b, a, ...others) => { b.start(a, ...others); for (const p of [a, ...others]) p.do('ready'); return b.until(() => !b.g || b.g.step === 'talk') && b.g && [a, ...others].every((p, i) => b.g.seats[i].up); }, left = b => (b.g.ends - b.t) / 1000; let one = 0, two = 0;
+  for (let r = 0; r < 60 && (one < 5 || two < 5); r++) {
+    let b = bench(), a = b.dial('Ann'); b.add(a, 8); if (talk(b, a)) { one++; b.pass(1000); a.do('vote'); ok(left(b) === 10, `one person and bots: ${left(b)} s`); b.pass(10100); ok(b.g.step === 'vote', 'the vote has started'); }
+    b = bench(); a = b.dial('Ann'); const c = b.dial('Cleo'), e = b.dial('Eve'); b.add(a, 6); if (!talk(b, a, c, e)) continue; two++;
+    b.pass(1000); a.do('vote'); ok(!b.g.last, 'one of three'); c.do('vote'); ok(left(b) === 20, `more than half: ${left(b)} s`); b.pass(2000); e.do('vote'); ok(left(b) === 10, `the last one is ready too: ${left(b)} s`); a.do('vote'); b.pass(3000); a.do('vote'); ok(left(b) === 7, 'pressing again changes nothing');
+  }
+  ok(one >= 5 && two >= 5, `days seen (${one}, ${two})`);
+});
+job('the times the key holder has set', ok => {
+  let days = 0, ends = 0; for (let r = 0; r < 60 && (days < 4 || ends < 10); r++) for (const [choose, done, ready] of [[15, 1, 5], [90, 10, 30]]) {
+    const b = bench(), a = b.dial('Ann'); b.add(a, 8); for (const [what, seconds] of Object.entries({ choose, done, ready })) a.tell({ t: 'pace', what, seconds }); b.start(a); a.do('ready'); let n = -1, from = 0, step = '';
+    for (let s = 0; s < 400 && b.g && b.g.round < 4; s++) {
+      if (b.g.n !== n) { if (step === 'answer') { ends++; ok(b.t - from <= done * 1000 + 100, `an answer lasts ${(b.t - from) / 1000} s, not ${done}`); } n = b.g.n; from = b.t; step = b.g.step; if (['late', 'event', 'vote'].includes(step)) ok(b.g.len === choose, `${step}: ${b.g.len} s, not ${choose}`);
+        if (step === 'talk' && b.g.seats[0].up) { b.pass(1000); if (b.g.n !== n) continue; a.do('vote'); days++; ok((b.g.ends - b.t) / 1000 === ready, `the vote comes after ${(b.g.ends - b.t) / 1000} s, not ${ready}`); } }
+      b.pass(b.at ? Math.max(1, b.at - b.t) : 1000);
+    }
+  }
+  ok(days >= 4 && ends >= 10, `days ${days}, answers ${ends}`);
+  const b = bench(), a = b.dial('Ann'); b.add(a, 6); b.start(a); a.do('ready'); delete b.g.pace; delete b.room.S.pace; b.pass(5 * MIN); ok(b.g && b.g.step !== 'cards', 'a game saved by the version before goes on');
+});
+job('the parts of a night end 3 seconds after the last action', ok => {
+  const NIGHT = ['night', 'late', 'event', 'answer'], long = {}, count = {}; let acted = 0, slow = 0;
+  for (let r = 0; r < 150; r++) {
+    const b = bench(), a = b.dial('Ann'); b.add(a, 7 + r % 8); b.start(a); let n = -1, from = 0, step = '', round = 0, mine = false;
+    for (let s = 0; s < 3000 && b.g; s++) {
+      if (b.g.n !== n) { if (NIGHT.includes(step)) { const t = (b.t - from) / 1000; count[step] = (count[step] || 0) + 1; if (mine === false) long[step] = Math.max(long[step] || 0, t); if (step === 'answer') ok(t <= 3.1, `an answer lasts ${t} s`); if (step === 'night' && (round === 1 || (round === 3 && b.g.counts.jesus))) ok(t >= 15, `a passage can be read for ${t} s`); if (step === 'night' && mine) { slow++; ok(t >= 30, `a night with somebody who has not chosen lasts ${t} s`); } } n = b.g.n; from = b.t; step = b.g.step; round = b.g.round; mine = false; }
+      const what = need([a.v.s, a.v.d]); if (NIGHT.includes(step) && what && what !== 'close') { if (r % 2) { if (!b.g.seats.some((q, i) => i && need(view(b.g, i)) && !(need(view(b.g, i)) === 'close' && q.role !== 'jesus'))) { // everybody else has finished: now the person chooses, last of all
+        const k = b.g.n, pals = b.g.night.pack.includes(0) ? b.g.night.pack : []; for (const x of choose([a.v.s, a.v.d], pals, rnd)) a.tell({ ...x, n: k }); const least = step === 'night' && (round === 1 || (round === 3 && b.g.counts.jesus)) ? Math.max(3000, from + 15000 - b.t) : 3000; acted++; ok(b.g.n === k && b.g.ends - b.t <= least, `the last one has chosen in "${step}", and ${(b.g.ends - b.t) / 1000} s are left`); } } else mine = true; } else if (NIGHT.includes(step) && what && a.v.d.role === 'jesus') mine = null; // Jesus reads the list until it is closed
+      b.pass(b.at ? Math.max(1, b.at - b.t) : 1000);
+    }
+  }
+  for (const k of ['night', 'late', 'event']) ok(count[k] > 50 && long[k] <= 35, `"${k}" with quick bots lasts up to ${long[k]} s (${count[k]} seen)`); ok(slow > 20, `nights that waited (${slow})`); ok(acted > 5, `last choices seen (${acted})`);
+});
+job('Samson: 3 seconds after the choice', ok => {
+  let n = 0; for (let r = 0; r < 200 && n < 10; r++) { const b = bench(), a = b.dial('Ann'); b.add(a, 9); b.start(a); a.do('ready'); if (!b.until(() => !b.g || b.g.step === 'samson', 20 * MIN) || !b.g) continue; const at = b.t; if (b.g.falling === 0) { b.pass(2000); a.do('act', { seat: targets(b.g, 0, 'samson')[0] }); ok(b.g.ends - b.t === 3000, `${(b.g.ends - b.t) / 1000} s are left`); n++; continue; } b.until(() => !b.g || b.g.step !== 'samson'); n++; ok(b.t - at <= 19000, `with a bot it takes ${(b.t - at) / 1000} s`); }
+  ok(n >= 10, `Samson seen ${n} times`);
 });
 job('the ready-made lines', ok => { ok(SAY.every(f => f('Ben').length <= 240), 'short enough'); ok(!/priest|jesus|samuel|judas|red|blue|believer|role|card/i.test(SAY.map(f => f('Ben')).join(' ')), 'they name no role and no side'); });
 

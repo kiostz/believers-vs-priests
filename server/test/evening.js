@@ -106,6 +106,10 @@ job('the mix and its conditions', ok => {
   for (const [c, w] of [[{ believer: 7 }, /priest/], [{ priest: 1, jesus: 1, believer: 5 }, /Nicodemus/], [{ priest: 1, saul: 1, believer: 5 }, /Samuel/], [{ priest: 1, caiaphas: 1, believer: 5 }, /Samuel/], [{ priest: 1, judas: 1, believer: 5 }, /Jesus/], [{ priest: 3, believer: 4 }, /too many/], [{ priest: 2, believer: 5 }, /^$/]]) { a[0].tell({ t: 'mix', counts: c }); b.t += 2000; ok(w.test(d().wrong), `${JSON.stringify(c)}: ${d().wrong}`); }
   const p8 = b.dial(new Phone('Eight')); p8.enter(); ok(d().counts.believer === 6 && d().own && !d().wrong, 'somebody comes: one more Believer');
   a[0].tell({ t: 'minutes', minutes: 99 }); ok(d().minutes === 10, 'at most 10 minutes of talk'); a[0].tell({ t: 'minutes', minutes: 2 }); a[1].tell({ t: 'minutes', minutes: 7 }); ok(d().minutes === 2, 'only the key holder changes the minutes');
+  const set = (p, what, seconds) => p.tell({ t: 'pace', what, seconds }), pace = () => JSON.stringify(a[1].v.d.pace); ok(pace() === '{"choose":30,"done":3,"ready":10}', `the times at the start: ${pace()}`);
+  for (const [what, low, high] of [['choose', 15, 90], ['done', 1, 10], ['ready', 5, 30]]) { set(a[0], what, 0); ok(a[1].v.d.pace[what] === low, `${what}: at least ${low}`); set(a[0], what, 999); ok(a[1].v.d.pace[what] === high, `${what}: at most ${high}`); }
+  const was = pace(); for (const [p, what, s] of [[a[1], 'choose', 20], [a[0], 'x', 20], [a[0], '__proto__', 20], [a[0], 'constructor', 20], [a[0], 'choose', '20'], [a[0], 'choose', 20.5], [a[0], 'choose', null]]) { set(p, what, s); ok(pace() === was, `not taken: ${p === a[0] ? 'key holder' : 'guest'}, ${what}, ${s}`); }
+  set(a[0], 'choose', 30); set(a[0], 'done', 3); set(a[0], 'ready', 10);
   a[0].tell({ t: 'suggest' }); ok(!d().own, 'back to the suggestion');
 });
 job('the roll call', ok => {

@@ -15,4 +15,6 @@ ok(acts(S.box('guest', { name: 'Ben', out: true })) === 'kick,type', 'somebody a
 const room = me => { S.room({ players: [{ name: 'Ann' }, { name: 'Ben', out: true }, { name: 'Cleo' }], me, host: 0, counts: {}, wrong: '' }); return players[1].open; };
 ok(room(0) === true, 'the key holder can tap somebody who is away'); ok(!room(2), 'a guest cannot');
 
+const times = guest => S.roles({ counts: {}, n: 8, minutes: 5, pace: { choose: 35, done: 3, ready: 10 }, guest }); let html = ''; try { html = times(''); } catch (e) { ok(false, e.message); }
+ok(['choose', 'done', 'ready'].every(k => html.includes(`data-do="slower" data-pace="${k}"`) && html.includes(`data-do="faster" data-pace="${k}"`)) && html.includes('35'), 'the key holder has a minus and a plus for each time'); html = times('Ann'); ok(html.includes('35') && !/slower|faster/.test(html), 'a guest only reads the times');
 console.log(wrong.length ? `FAILED${wrong.map(w => '\n  - ' + w).join('')}` : `ok     the small windows and the room (${n})`); process.exitCode = wrong.length ? 1 : 0;

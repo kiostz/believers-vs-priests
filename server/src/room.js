@@ -4,7 +4,7 @@
  *   save(text) the whole state · line(id, text) one chat line · lines() all of them · clear() forget the chat · wipe() forget everything · wake(ms) call tick() then
  * A connection c has c.me (the member it belongs to, or null), c.ok (it has said hello), c.ip, c.last (a sign for the last view it got), and c.keep(), which stores these four. */
 import roles from '../../assets/roles.js';
-import { TIMES, LEAST, MOST, DECK, MAX, adapt, wrong, suggest, total, deal, act, over, stop, awake, list } from './rules.js';
+import { TIMES, LEAST, MOST, DECK, MAX, adapt, wrong, suggest, total, deal, act, over, stop, awake, list, settled, least, PACE, pace } from './rules.js';
 import { view, ending } from './views.js';
 import { NAMES, need, choose } from './bots.js';
 
@@ -43,7 +43,7 @@ export class Room {
     if (m && m.fin != null && S.done) return { s: 'end', d: { ...ending(S.done, m.fin), ...box }, n: 0 };
     if (!m || g) return { s: 'enter', d: { inside: S.list.length, full: !m && S.list.length >= MOST && !S.list.some(x => x.bot), playing, member: !!m, ...box }, n: 0 };
     const n = S.list.length, counts = adapt(S.mix, Math.max(LEAST, n));
-    return { s: 'room', d: { players: S.list.map(x => ({ name: x.name, look: x.look, ...(x.bot ? { bot: true } : this.on(x.id) ? {} : { out: true }), ...(x.id === S.key ? { tag: 'key' } : {}) })), me: S.list.indexOf(m), host: S.list.findIndex(x => x.id === S.key), counts: S.mix && S.fits === false ? S.mix : counts, wrong: this.wrong(), own: !!S.mix, minutes: S.minutes, calling: !!S.roll, asking: S.want ? (S.want.id === m.id ? 'You have' : (S.list.find(x => x.id === S.want.id) || {}).name + ' has') : '', ...box }, n: 0 };
+    return { s: 'room', d: { players: S.list.map(x => ({ name: x.name, look: x.look, ...(x.bot ? { bot: true } : this.on(x.id) ? {} : { out: true }), ...(x.id === S.key ? { tag: 'key' } : {}) })), me: S.list.indexOf(m), host: S.list.findIndex(x => x.id === S.key), counts: S.mix && S.fits === false ? S.mix : counts, wrong: this.wrong(), own: !!S.mix, minutes: S.minutes, pace: pace(S), calling: !!S.roll, asking: S.want ? (S.want.id === m.id ? 'You have' : (S.list.find(x => x.id === S.want.id) || {}).name + ' has') : '', ...box }, n: 0 };
   }
   wrong() { const S = this.S, n = Math.max(LEAST, S.list.length); return S.fits === false ? wrong(S.mix, n) : ''; }
   box(m) {
@@ -112,8 +112,8 @@ export class Room {
     const s = (g.spoke = g.spoke || {})[k], n = s && s[0] === g.round ? s[1] : 0; return n < 2 ? g.n + what + n : '';
   }
   follow() { // bots never hold up the vote: they are ready when more than half of the people who are awake are
-    const g = this.S.game; if (g.step !== 'talk' || g.last) return; const live = awake(g), bots = live.filter(k => this.open(k)), people = live.filter(k => !bots.includes(k));
-    if (people.length ? people.filter(k => g.ready.includes(k)).length * 2 > people.length : bots.every(k => !this.wish(k, view(g, k)))) for (const k of bots) this.step(() => act(g, k, { do: 'vote' }));
+    const g = this.S.game; if (g.step !== 'talk') return; const live = awake(g), bots = live.filter(k => this.open(k)), people = live.filter(k => !bots.includes(k));
+    if (people.length ? people.filter(k => g.ready.includes(k)).length * 2 > people.length : bots.every(k => !this.wish(k, view(g, k)))) for (const k of bots) if (!g.ready.includes(k)) this.step(() => act(g, k, { do: 'vote' }));
   }
   addBot() {
     const S = this.S, io = this.io, free = NAMES.filter(n => !S.list.some(x => alike(x.name) === alike(n))); if (S.list.length >= MOST || !free.length) return;
@@ -123,8 +123,10 @@ export class Room {
   /* ---------- one step of the game ---------- */
   step(fn) {
     const S = this.S, g = S.game, n = g.n, last = g.last, now = this.io.now(), ok = fn();
-    if (g.n !== n) { g.ends = g.len ? now + g.len * SEC : null; if (g.step === 'night') { g.stop = []; S.whispers = 0; } if (g.step === 'talk') g.day = now; }
-    else if (g.last && !last) g.ends = Math.min(g.ends, now + TIMES.last * SEC);
+    if (g.n !== n) { g.began = now; g.quick = false; g.ends = g.len ? now + g.len * SEC : null; if (g.step === 'night') { g.stop = []; S.whispers = 0; } if (g.step === 'talk') g.day = now; }
+    else if (g.last && !last) g.ends = Math.min(g.ends, now + Math.max(TIMES.last, pace(g).ready) * SEC);
+    if (g.ends && g.step === 'talk' && g.ready.length === awake(g).length) g.ends = Math.min(g.ends, now + pace(g).ready * SEC);
+    if (g.ends && !g.quick && settled(g)) { g.quick = true; g.ends = Math.min(g.ends, Math.max(now + pace(g).done * SEC, (g.began || 0) + least(g) * SEC)); } // once: closing a picture must not start the 3 seconds again
     for (const t of g.told.splice(0)) this.line(t);
     if (g.step === 'end') { S.done = g; S.game = null; g.ids.forEach((id, k) => { const m = S.list.find(x => x.id === id); if (m) m.fin = k; }); }
     return ok;
@@ -161,7 +163,7 @@ export class Room {
     const S = this.S, io = this.io, who = S.list.filter(m => S.roll.yes.includes(m.id)), code = () => Array.from({ length: 6 }, () => CHARS[io.rnd(CHARS.length)]).join(''), codes = new Set();
     while (codes.size < who.length) codes.add(code());
     S.roll = null; S.done = null; S.lines = 0; S.whispers = 0; io.clear(); for (const m of S.list) m.fin = null;
-    S.game = { ...deal(who, adapt(S.mix, who.length), io.rnd, S.minutes), ids: who.map(m => m.id), codes: [...codes], stop: [], left: null, day: 0, mind: {}, spoke: {} };
+    S.game = { ...deal(who, adapt(S.mix, who.length), io.rnd, S.minutes, S.pace), ids: who.map(m => m.id), codes: [...codes], stop: [], left: null, day: 0, mind: {}, spoke: {} };
     S.game.ends = io.now() + S.game.len * SEC;
     for (const c of io.conns()) if (c.ok && this.seat(this.of(c)) >= 0) io.send(c, '{"t":"chat","all":true,"lines":[]}');
   }
@@ -201,6 +203,7 @@ export class Room {
       }
       case 'suggest': if (key && !g && !S.roll) S.mix = null; return;
       case 'minutes': if (key && !g && Number.isInteger(m.minutes)) S.minutes = Math.min(10, Math.max(1, m.minutes)); return;
+      case 'pace': if (key && !g && typeof m.what === 'string' && Object.hasOwn(PACE, m.what) && Number.isInteger(m.seconds)) { const [low, high] = PACE[m.what]; S.pace = { ...pace(S), [m.what]: Math.min(high, Math.max(low, m.seconds)) }; } return;
       case 'say': {
         if (i < 0 || m.n !== g.n) return; const words = clean(m.text, 240); if (!words) return; const talk = g.step === 'talk' && g.seats[i].up;
         if (!talk && !(g.step === 'night' && g.night.pack.includes(i))) return;

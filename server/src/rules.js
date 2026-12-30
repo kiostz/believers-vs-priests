@@ -3,7 +3,10 @@
  * Every step says how long it lasts (g.len, in seconds); room.js keeps the time.
  * The rules are written down in docs/specs/2026-12-26-believers-vs-priests-online-game-design.md, section 7. */
 
-export const TIMES = { cards: 60, night: 45, verse: 15, late: 30, event: 40, answer: 10, news: 8, rise: 15, samson: 30, vote: 45, result: 10, last: 20 };
+export const TIMES = { cards: 60, verse: 15, answer: 10, news: 8, rise: 15, result: 10, last: 20 };
+/* What the key holder can set, in seconds: [least, most, at first]. choose: for every choice; done: how long a part of the night goes on after the last choice; ready: how soon the vote starts when everybody is ready. */
+export const PACE = { choose: [15, 90, 30], done: [1, 10, 3], ready: [5, 30, 10] };
+export const pace = x => Object.fromEntries(Object.keys(PACE).map(k => [k, (x.pace && x.pace[k]) || PACE[k][2]])); // also for what a version without these settings has saved
 export const SPECIAL = ['saul', 'nicodemus', 'judas', 'caiaphas']; // the order of the special events
 const PACK = ['priest', 'caiaphas', 'medium'], RED = [...PACK, 'judas'];
 export const NOBODY = -1, LAST_DAY = 40, QUIET = 3;
@@ -65,11 +68,11 @@ export const targets = (g, i, act) => {
 /* ---------- the steps ---------- */
 const begin = (g, step, len) => { g.step = step; g.len = len; g.n++; g.ready = []; g.last = false; return true; };
 
-export const deal = (people, counts, rnd, minutes = 5) => {
+export const deal = (people, counts, rnd, minutes = 5, times) => {
   const deck = DECK.flatMap(r => Array(counts[r] || 0).fill(r));
   for (let i = deck.length - 1; i > 0; i--) { const j = rnd(i + 1); [deck[i], deck[j]] = [deck[j], deck[i]]; }
   const g = {
-    v: 1, n: 0, round: 1, minutes, counts: { ...counts }, told: [], todo: [],
+    v: 1, n: 0, round: 1, minutes, pace: pace({ pace: times }), counts: { ...counts }, told: [], todo: [],
     seats: people.map((p, i) => ({ name: p.name, look: p.look, role: deck[i], up: true, at: 0, notes: [] })),
     used: {}, accused: [], converted: 0, medium: 0, mediumSeat: null, cross: 0, due: 0, shield: 0, guarded: null, list: null,
     quiet: 0, moved: false, evening: false, night: null, news: null, falling: null, vote: null, tally: null, end: null,
@@ -86,15 +89,31 @@ const night = g => {
     const S = seatOf(g, 'samuel');
     note(g, M, `Night 3: ${S < 0 ? '' : `${name(g, S)} is Samuel. `}${g.list.length ? `${list(g.list.map(i => name(g, i)))} ${g.list.length > 1 ? 'are' : 'is'} Red.` : 'Nobody on your list is Red.'}`);
   }
-  return begin(g, 'night', TIMES.night + (g.round === 1 || (g.round === 3 && g.counts.jesus) ? TIMES.verse : 0));
+  return begin(g, 'night', pace(g).choose + (g.round === 1 || (g.round === 3 && g.counts.jesus) ? TIMES.verse : 0));
 };
 
-/* The most stones decide. Level: the one that has had at least this many for longer. N.marks[player]: when each of their stones came. */
-export const target = N => { let best = null; for (const k in N.marks) { const m = N.marks[k], n = m.length; if (n && (!best || n > best.n || (n === best.n && m[n - 1] < best.at))) best = { n, at: m[n - 1], k: +k }; } return best ? best.k : null; };
+/* Has everybody done what this part of the night asks of them? Then it ends early (the owner's decision: also if nobody was asked, although a short part can tell that somebody is asleep). */
+export const settled = g => {
+  const N = g.night, someone = f => g.seats.some((p, i) => f(p.role, p.up, i));
+  switch (g.step) {
+    case 'night': return N.pack.every(i => N.locked.includes(i)) && !someone((r, on, i) => (r === 'peter' && on && N.guard == null && targets(g, i, 'peter').length) || (r === 'samuel' && on && !N.check)
+      || (r === 'jesus' && on && g.round === 3 && !N.shut.includes(i)) || (r === 'jesus' && !on && g.due === g.round && N.wake == null && targets(g, i, 'wake').length));
+    case 'late': return !someone((r, on, i) => (asked(g, i) && N.use[r] == null) || (r === 'jesus' && on && g.round >= 3 && N.save == null && strikes(g) && N.hit !== i));
+    case 'event': return !!N.ev.result;
+    case 'answer': return true;
+    case 'samson': return g.pillar != null;
+    default: return false;
+  }
+};
+/* How long this part lasts at least, in seconds: a passage has to be read. */
+export const least = g => (g.step === 'night' && g.len > pace(g).choose ? TIMES.verse : 0);
+
+/* The most stones decide. A tie: the player who was chosen first, and has had a stone ever since. N.marks[player]: when each of their stones came. */
+export const target = N => { let best = null; for (const k in N.marks) { const m = N.marks[k], n = m.length; if (n && (!best || n > best.n || (n === best.n && m[0] < best.at))) best = { n, at: m[0], k: +k }; } return best ? best.k : null; };
 const lay = (N, i, k) => { const old = N.stones[i]; if (old === k) return; if (old != null) N.marks[old].pop(); if (k == null) delete N.stones[i]; else { N.stones[i] = k; (N.marks[k] = N.marks[k] || []).push(++N.seq); } };
 
-const endNight = g => { g.night.hit = target(g.night); g.guarded = g.night.guard; return hasLate(g) ? begin(g, 'late', TIMES.late) : dawn(g); };
-const event = g => { const N = g.night, r = N.queue.shift(); N.vision = null; if (!r) return dawn(g); N.ev = { role: r, who: seatOf(g, r), target: null, result: null }; return begin(g, 'event', TIMES.event); };
+const endNight = g => { g.night.hit = target(g.night); g.guarded = g.night.guard; return hasLate(g) ? begin(g, 'late', pace(g).choose) : dawn(g); };
+const event = g => { const N = g.night, r = N.queue.shift(); N.vision = null; if (!r) return dawn(g); N.ev = { role: r, who: seatOf(g, r), target: null, result: null }; return begin(g, 'event', pace(g).choose); };
 
 /* Falling asleep. Jesus rises three rounds later after a sacrifice, the kiss or the vote, and always if the kiss has hit in this round. */
 const sleep = (g, i, how) => {
@@ -116,7 +135,7 @@ const PART = {
     tell(g, `${when(g)}. ${i == null ? 'Nobody' : name(g, i)} fell asleep in the night.`, 'sun');
     return news(g, { kind: 'fall', seats: i == null ? [] : [i] });
   },
-  samson: g => { if (g.falling == null) return false; g.pillar = null; return begin(g, 'samson', TIMES.samson); },
+  samson: g => { if (g.falling == null) return false; g.pillar = null; return begin(g, 'samson', pace(g).choose); },
   taken: g => {
     const s = g.falling, k = g.pillar; g.falling = null; if (k != null) sleep(g, k, 'pillar');
     tell(g, `${name(g, s)} was Samson and ${k == null ? 'took nobody along' : `took ${name(g, k)} along`}.`, 'stone');
@@ -177,7 +196,7 @@ const OVER = {
   answer: event,
   news: flow,
   samson: g => { g.todo.unshift('taken'); return flow(g); },
-  talk: g => { g.vote = { on: {}, done: [] }; return begin(g, 'vote', TIMES.vote); },
+  talk: g => { g.vote = { on: {}, done: [] }; return begin(g, 'vote', pace(g).choose); },
   vote: count,
   result: flow,
   end: () => false,
@@ -228,7 +247,7 @@ export const act = (g, i, a) => {
       e.target = k; e.result = SKILL[e.role](g, i, k); return true;
     }
     case 'samson': if (g.falling !== i || a.do !== 'act' || g.pillar != null || !right(g, i, 'samson', k)) return false; g.pillar = k; return true;
-    case 'talk': if (a.do !== 'vote' || !on || g.last || g.ready.includes(i)) return false; g.ready.push(i); if (g.ready.length * 2 > awake(g).length) g.last = true; return true; // the clock drops to 20 seconds
+    case 'talk': if (a.do !== 'vote' || !on || g.ready.includes(i)) return false; g.ready.push(i); if (g.ready.length * 2 > awake(g).length) g.last = true; return true; // the clock drops to 20 seconds, and further when everybody is ready
     case 'vote': {
       const V = g.vote, cross = onCross(g) && r === 'jesus'; if (!on || V.done.includes(i)) return false;
       if (a.do === 'pick') { if (cross || (k !== NOBODY && !right(g, i, 'vote', k)) || V.on[i] === k) return false; V.on[i] = k; return true; }
