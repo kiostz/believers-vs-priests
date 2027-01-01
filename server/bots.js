@@ -21,7 +21,7 @@ export const bot = (port, k, { pace = 1, first = false, name = NAMES[k % NAMES.l
     if (s === 'vote' && !d.asleep && !d.result && !d.waiting) return soon(at(), 4, 20, () => { if (!d.cross) it.send({ t: 'pick', n, seat: Math.random() < .15 ? -1 : choose() }); setTimeout(() => deed('done'), 1500 / pace); });
     if (s === 'end') return soon('end', 15, 30, () => deed('replay'));
   };
-  const open = () => { ws = new WebSocket(`ws://localhost:${port}/ws`); ws.onopen = () => it.send({ t: 'hello', v: 1, token: token || undefined }); ws.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'you') token = m.token; if (m.t === 'view') { view = m; play(); } if (it.hear) it.hear(m); }; ws.onclose = () => { if (!it.off) setTimeout(open, 500); }; };
+  const open = () => { ws = new WebSocket(`ws://localhost:${port}/ws`); ws.onopen = () => it.send({ t: 'hello', v: 2, token: token || undefined }); ws.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'you') token = m.token; if (m.t === 'view') { view = m; play(); } if (it.hear) it.hear(m); }; ws.onclose = () => { if (!it.off) setTimeout(open, 500); }; };
   open(); const alive = setInterval(() => (it.off ? clearInterval(alive) : it.send({ t: 'alive' })), 20000 / pace); return it;
 };
 export const fill = (port, n, o) => Array.from({ length: n }, (_, k) => bot(port, k, o));

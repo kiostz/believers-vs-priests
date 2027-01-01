@@ -1,6 +1,7 @@
 /* Believers vs Priests: the rules of one running game.
  * No clock, no network, no chance of its own: act() is one player's action, over() means that the time of a step is up.
  * Every step says how long it lasts (g.len, in seconds); room.js keeps the time.
+ * It writes no sentences: what a player reads is { k: a code in assets/words.js, and its values }, and the phone makes the sentence in its own language.
  * The rules are written down in docs/specs/2026-12-26-believers-vs-priests-online-game-design.md, section 7. */
 
 export const TIMES = { cards: 60, verse: 15, answer: 10, news: 8, rise: 15, result: 10, last: 20 };
@@ -22,19 +23,22 @@ export const suggest = n => {
   for (const r of roles.split(' ')) c[r] = 1;
   c.believer = Math.min(MOST, Math.max(LEAST, n)) - total(c); return c;
 };
-/* What is wrong with a mix, in one sentence, or '' if a game can start with it. */
+/* What is wrong with a mix, or '' if a game can start with it. */
 export const wrong = (c, n) => {
   const has = r => c[r] || 0, sum = total(c), red = has('priest') + has('judas') + has('caiaphas') + has('nicodemus'), blue = sum - red - has('saul');
-  return DECK.some(r => has(r) > (MAX[r] || 1)) || has('priest') < 1 ? 'The game needs 1 to 8 priests.'
-    : sum !== n ? `${Math.abs(sum - n)} ${sum > n ? 'too many' : 'missing'}.`
-    : has('jesus') !== has('nicodemus') ? 'Jesus and Nicodemus belong together.'
-    : has('judas') && !has('jesus') ? 'Judas needs Jesus in the game.'
-    : has('caiaphas') && !has('samuel') ? 'Caiaphas needs Samuel in the game.'
-    : has('saul') && !has('samuel') ? 'King Saul needs Samuel in the game.'
-    : blue - red < (has('samson') ? 3 : 2) ? 'There are too many Red players for so few Blue.' : '';
+  return has('priest') < 1 || has('priest') > MAX.priest ? { k: 'mix.priests' }
+    : sum > n ? { k: 'mix.many', off: sum - n, n }
+    : sum < n ? { k: 'mix.few', off: n - sum, n, full: has('believer') >= MAX.believer }
+    : has('believer') > MAX.believer ? { k: 'mix.full' }
+    : DECK.some(r => has(r) > (MAX[r] || 1)) ? { k: 'mix.once' }
+    : has('jesus') !== has('nicodemus') ? { k: 'mix.jesus' }
+    : has('judas') && !has('jesus') ? { k: 'mix.judas' }
+    : has('caiaphas') && !has('samuel') ? { k: 'mix.caiaphas' }
+    : has('saul') && !has('samuel') ? { k: 'mix.saul' }
+    : blue - red < (has('samson') ? 3 : 2) ? { k: 'mix.red' } : '';
 };
-/* The mix of the key holder for n players: Believers come and go. If that does not work, the game's own suggestion. */
-export const adapt = (c, n) => { if (!c) return suggest(n); const d = { ...c, believer: (c.believer || 0) + n - total(c) }; return d.believer >= 0 && !wrong(d, n) ? d : suggest(n); };
+/* The mix for n players: the game's own suggestion if the key holder has none. Theirs is never replaced, only its Believers come and go; whether it fits, wrong() says. */
+export const adapt = (c, n) => (c ? { ...c, believer: Math.min(MAX.believer, Math.max(0, n - total({ ...c, believer: 0 }))) } : suggest(n));
 
 /* ---------- small questions ---------- */
 export const seatOf = (g, role) => g.seats.findIndex(p => p.role === role);
@@ -43,9 +47,8 @@ const up = (g, i) => i >= 0 && g.seats[i].up;
 export const side = (g, i) => { const r = g.seats[i].role; return r === 'saul' ? 'grey' : r === 'nicodemus' ? (g.converted ? 'blue' : 'red') : RED.includes(r) ? 'red' : 'blue'; };
 const name = (g, i) => g.seats[i].name;
 export const names = (g, a) => a.map(i => name(g, i)).sort((p, q) => (p < q ? -1 : 1)); // the order must not tell who is who
-export const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
-const note = (g, i, text) => { g.seats[i].notes.push(text); };
-const tell = (g, text, icon) => { g.told.push({ note: text, icon }); }; // for the chat; room.js takes it from there
+const note = (g, i, k, more) => { g.seats[i].notes.push({ k: 'note.' + k, round: g.round, ...more }); };
+const tell = (g, k, more, icon) => { g.told.push({ note: { k: 'chat.' + k, ...more }, icon }); }; // for the chat; room.js takes it from there
 export const onCross = g => g.cross === g.round;
 /* Would tonight's attack put its target to sleep? Not if Peter guards, nor the night after Stephen was voted out. */
 export const strikes = g => g.night.hit != null && g.shield !== g.round && g.night.hit !== g.night.guard;
@@ -88,7 +91,7 @@ const night = g => {
   g.night = { was: g.seats.map(p => !p.up), pack: pack.length ? pack : up(g, J) ? [J] : [], stones: {}, marks: {}, seq: 0, locked: [], guard: null, check: null, wake: null, shut: [], hit: null, save: null, use: {}, queue: [], ev: null, vision: null };
   if (g.round === 3 && up(g, M)) { // Omniscience
     g.list = g.seats.map((p, i) => i).filter(i => side(g, i) === 'red' && i !== J);
-    note(g, M, `Night 3: ${g.list.length ? `${list(g.list.map(i => name(g, i)))} ${g.list.length > 1 ? 'are' : 'is'} Red.` : 'Nobody looks Red.'}`);
+    note(g, M, 'red', { names: g.list.map(i => name(g, i)) });
   }
   return begin(g, 'night', pace(g).choose + (g.round === 1 || (g.round === 3 && g.counts.jesus) ? TIMES.verse : 0));
 };
@@ -123,7 +126,7 @@ const sleep = (g, i, how) => {
   if (p.role === 'samson' && (how === 'attack' || how === 'vote')) g.falling = i;
   if (p.role === 'stephen' && how === 'vote') g.shield = g.round + 1;
 };
-const when = g => (g.evening ? `Evening of day ${g.round}` : `Morning of day ${g.round}`);
+const when = g => ({ k: 'chat.when', evening: !!g.evening, day: g.round });
 const news = (g, o) => { g.news = { evening: g.evening, seats: [], ...o }; return begin(g, 'news', o.kind === 'rise' ? TIMES.rise : TIMES.news); };
 
 /* What happens at dawn and in the evening, one thing after the other. Each part starts a step (true) or is skipped (false). */
@@ -133,13 +136,13 @@ const PART = {
   attack: g => {
     const hit = strikes(g), i = !hit ? null : g.night.save ? seatOf(g, 'jesus') : g.night.hit;
     if (i != null) sleep(g, i, g.night.save ? 'save' : 'attack');
-    tell(g, `${when(g)}. ${i == null ? 'Nobody' : name(g, i)} fell asleep in the night.`, 'sun');
+    tell(g, 'night', { when: when(g), ...(i == null ? {} : { name: name(g, i) }) }, 'sun');
     return news(g, { kind: 'fall', seats: i == null ? [] : [i] });
   },
   samson: g => { if (g.falling == null) return false; g.pillar = null; return begin(g, 'samson', pace(g).choose); },
   taken: g => {
     const s = g.falling, k = g.pillar; g.falling = null; if (k != null) sleep(g, k, 'pillar');
-    tell(g, `${name(g, s)} was Samson and ${k == null ? 'took nobody along' : `took ${name(g, k)} along`}.`, 'stone');
+    tell(g, 'samson', { name: name(g, s), ...(k == null ? {} : { taken: name(g, k) }) }, 'stone');
     return news(g, { kind: 'samson', who: s, seats: k == null ? [] : [k] });
   },
   rise: g => {
@@ -147,26 +150,26 @@ const PART = {
     const can = i => i !== J && !g.seats[i].up && g.night.was[i] && side(g, i) === 'blue', all = g.seats.map((p, i) => i).filter(can).sort((a, b) => g.seats[a].at - g.seats[b].at || a - b);
     const c = g.night.wake != null && can(g.night.wake) ? g.night.wake : all.length ? all[0] : null, back = c == null ? [J] : [J, c];
     for (const i of back) g.seats[i].up = true;
-    g.due = 0; g.moved = true; tell(g, `${when(g)}. ${list(names(g, back))} ${back.length > 1 ? 'are' : 'is'} awake again.`, 'sun');
+    g.due = 0; g.moved = true; tell(g, 'rise', { when: when(g), names: names(g, back) }, 'sun');
     return news(g, { kind: 'rise', seats: back.sort((a, b) => a - b) });
   },
   cross: g => {
     const J = seatOf(g, 'jesus'); if (!onCross(g) || !up(g, J)) return false;
-    sleep(g, J, 'cross'); tell(g, `${when(g)}. ${name(g, J)} fell asleep.`, 'moon'); return news(g, { kind: 'fall', seats: [J] });
+    sleep(g, J, 'cross'); tell(g, 'asleep', { when: when(g), name: name(g, J) }, 'moon'); return news(g, { kind: 'fall', seats: [J] });
   },
   count: g => {
     const live = awake(g), red = live.filter(i => side(g, i) === 'red').length, blue = live.filter(i => side(g, i) === 'blue').length;
-    if (!red) return finish(g, 'blue', 'Every Red player is asleep.');
-    if (red >= blue) return finish(g, 'red', blue ? `${red === blue ? 'As many' : 'More'} Red ${red === blue ? 'as' : 'than'} Blue players are awake.` : 'Every Blue player is asleep.');
-    if (!g.evening) { if (onCross(g)) note(g, seatOf(g, 'jesus'), `Night ${g.round}: you were kissed.`); return begin(g, 'talk', g.minutes * 60); } // not before the talk: nobody learns of the kiss earlier
+    if (!red) return finish(g, 'blue', { k: 'end.allred' });
+    if (red >= blue) return finish(g, 'red', { k: !blue ? 'end.allblue' : red === blue ? 'end.same' : 'end.more' });
+    if (!g.evening) { if (onCross(g)) note(g, seatOf(g, 'jesus'), 'kissed'); return begin(g, 'talk', g.minutes * 60); } // not before the talk: nobody learns of the kiss earlier
     g.quiet = g.moved ? 0 : g.quiet + 1;
-    if (g.quiet >= QUIET) return finish(g, null, 'Nobody fell asleep or woke for three days.');
-    if (g.round >= LAST_DAY) return finish(g, null, `${LAST_DAY} days have passed.`);
+    if (g.quiet >= QUIET) return finish(g, null, { k: 'end.quiet' });
+    if (g.round >= LAST_DAY) return finish(g, null, { k: 'end.long', days: LAST_DAY });
     g.round++; return night(g);
   },
 };
 const finish = (g, win, why) => { g.end = { win, why, day: g.round }; g.todo = []; return begin(g, 'end', 0); };
-export const stop = g => finish(g, null, 'The players stopped this game.');
+export const stop = g => finish(g, null, { k: 'end.stopped' });
 
 /* Who has won? Jesus needs Nicodemus on the Blue side; King Saul needs the Medium and himself awake when Red wins. */
 export const won = (g, i) => {
@@ -182,8 +185,8 @@ const count = g => {
   for (const i of awake(g)) { const k = on[i]; if (k == null || (onCross(g) && g.seats[i].role === 'jesus')) continue; if (k === NOBODY) nobody++; else stones[k] = (stones[k] || 0) + 1; }
   const top = Math.max(0, ...Object.values(stones)), first = Object.keys(stones).filter(k => stones[k] === top), out = first.length === 1 && top > nobody ? +first[0] : null;
   g.tally = { stones, nobody, out, on: { ...on }, awake: awake(g).length }; g.evening = true;
-  const lines = [...Object.keys(stones).sort((a, b) => stones[b] - stones[a] || a - b).map(k => `${name(g, k)}: ${list(names(g, Object.keys(on).filter(i => on[i] === +k)))}`), ...(nobody ? [`Nobody: ${list(names(g, Object.keys(on).filter(i => on[i] === NOBODY)))}`] : [])];
-  tell(g, `Vote of day ${g.round}. ${lines.length ? lines.join('. ') : 'Nobody voted'}. ${out == null ? 'Nobody falls asleep.' : `${name(g, out)} falls asleep.`}`, 'stone');
+  const votes = [...Object.keys(stones).sort((a, b) => stones[b] - stones[a] || a - b).map(k => [name(g, k), names(g, Object.keys(on).filter(i => on[i] === +k))]), ...(nobody ? [[null, names(g, Object.keys(on).filter(i => on[i] === NOBODY))]] : [])]; // [who, by whom]; null: for nobody
+  tell(g, 'vote', { day: g.round, votes, out: out == null ? null : name(g, out) }, 'stone');
   if (out != null) sleep(g, out, 'vote');
   g.todo = ['samson', 'cross', 'count']; return begin(g, 'result', TIMES.result);
 };
@@ -209,13 +212,13 @@ const right = (g, i, act, k) => Number.isInteger(k) && targets(g, i, act).includ
 const SKILL = {
   saul: (g, i, k) => {
     if (g.medium) return 'show'; // the Medium is already here, so this is only for show
-    if (g.seats[k].role !== 'priest') { note(g, i, `Night ${g.round}: ${name(g, k)} was not the one.`); return 'no'; }
-    g.seats[k].role = 'medium'; g.medium = g.round; g.mediumSeat = k; note(g, i, `Night ${g.round}: ${name(g, k)} became the Medium.`);
-    note(g, k, `Night ${g.round}: you became the Medium. ${name(g, seatOf(g, 'samuel'))} is Samuel.`); return 'yes';
+    if (g.seats[k].role !== 'priest') { note(g, i, 'notone', { name: name(g, k) }); return 'no'; }
+    g.seats[k].role = 'medium'; g.medium = g.round; g.mediumSeat = k; note(g, i, 'found', { name: name(g, k) });
+    note(g, k, 'became', { name: name(g, seatOf(g, 'samuel')) }); return 'yes';
   },
-  nicodemus: (g, i, k) => { g.used.nicodemus = g.round; const y = g.seats[k].role === 'jesus'; if (y) g.converted = g.round; note(g, i, `Night ${g.round}: ${name(g, k)} ${y ? 'is Jesus. You are Blue now.' : 'is not Jesus. You stay Red.'}`); return y ? 'yes' : 'no'; },
-  judas: (g, i, k) => { g.used.judas = g.round; const y = g.seats[k].role === 'jesus'; if (y) g.cross = g.round; note(g, i, `Night ${g.round}: ${name(g, k)} ${y ? 'is Jesus.' : 'is not Jesus.'}`); return y ? 'yes' : 'no'; },
-  caiaphas: (g, i, k) => { g.used.caiaphas = g.round; if (!g.accused.includes(k)) g.accused.push(k); note(g, i, `Night ${g.round}: you accused ${name(g, k)}.`); return 'yes'; },
+  nicodemus: (g, i, k) => { g.used.nicodemus = g.round; const y = g.seats[k].role === 'jesus'; if (y) g.converted = g.round; note(g, i, 'visit', { name: name(g, k), yes: y }); return y ? 'yes' : 'no'; },
+  judas: (g, i, k) => { g.used.judas = g.round; const y = g.seats[k].role === 'jesus'; if (y) g.cross = g.round; note(g, i, 'kiss', { name: name(g, k), yes: y }); return y ? 'yes' : 'no'; },
+  caiaphas: (g, i, k) => { g.used.caiaphas = g.round; if (!g.accused.includes(k)) g.accused.push(k); note(g, i, 'accused', { name: name(g, k) }); return 'yes'; },
 };
 /* What Samuel sees. An accusation is used up by the next check, whatever it shows. */
 const look = (g, k) => { const r = g.seats[k].role, acc = g.accused.includes(k); g.accused = g.accused.filter(x => x !== k); return r === 'judas' || r === 'nathanael' ? 'blue' : acc || side(g, k) === 'red' ? 'red' : 'blue'; };
@@ -233,12 +236,12 @@ export const act = (g, i, a) => {
         return false;
       }
       if (a.do !== 'act') return false;
-      if (r === 'peter' && on && N.guard == null && right(g, i, 'peter', k)) { N.guard = k; note(g, i, `Night ${g.round}: you guarded ${name(g, k)}.`); return true; }
-      if (r === 'samuel' && on && !N.check && right(g, i, 'samuel', k)) { N.check = { target: k, result: look(g, k) }; (g.looks = g.looks || {})[k] = N.check.result; note(g, i, `Night ${g.round}: ${name(g, k)} looked ${N.check.result === 'red' ? 'Red' : 'Blue'}.`); return true; }
+      if (r === 'peter' && on && N.guard == null && right(g, i, 'peter', k)) { N.guard = k; note(g, i, 'guard', { name: name(g, k) }); return true; }
+      if (r === 'samuel' && on && !N.check && right(g, i, 'samuel', k)) { N.check = { target: k, result: look(g, k) }; (g.looks = g.looks || {})[k] = N.check.result; note(g, i, 'look', { name: name(g, k), side: N.check.result }); return true; }
       if (r === 'jesus' && !on && g.due === g.round && N.wake == null && right(g, i, 'wake', k)) { N.wake = k; return true; }
       return false;
     case 'late':
-      if (r === 'jesus' && on && g.round >= 3 && N.save == null && strikes(g) && N.hit !== i) { if (a.do === 'save') { N.save = true; note(g, i, `Night ${g.round}: you fell asleep in place of ${name(g, N.hit)}.`); return true; } if (a.do === 'sleep') { N.save = false; return true; } return false; }
+      if (r === 'jesus' && on && g.round >= 3 && N.save == null && strikes(g) && N.hit !== i) { if (a.do === 'save') { N.save = true; note(g, i, 'saved', { name: name(g, N.hit) }); return true; } if (a.do === 'sleep') { N.save = false; return true; } return false; }
       if (asked(g, i) && N.use[r] == null && (a.do === 'use' || a.do === 'keep')) { N.use[r] = a.do === 'use'; return true; }
       return false;
     case 'event': case 'answer': {

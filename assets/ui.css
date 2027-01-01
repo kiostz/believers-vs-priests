@@ -8,6 +8,8 @@
   --title: "Lampstand Title", "Noto Serif SC", "Songti SC", SimSun, serif;
 }
 .plain { --text: system-ui, "Segoe UI", Roboto, "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif; }
+.zh { --title: var(--text); } /* Chinese: the plain letters of the phone everywhere, also in titles */
+.tongue { font-family: var(--text); }
 * { box-sizing: border-box; }
 .game, .game button, .game input { font: 16px/22px var(--text); letter-spacing: 0; }
 .game { color: var(--cream); }

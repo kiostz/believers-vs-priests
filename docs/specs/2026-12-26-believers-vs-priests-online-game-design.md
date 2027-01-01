@@ -103,7 +103,7 @@ Goals:
 5. It is free: no paid service, no credit card.
 6. It looks like the mockup, because it uses the same files.
 
-Not in the first version: voice (section 11), more than one room, a password, accounts, scores, other languages for the game's own words, sounds and music, computer players, a button to leave a game. The game is made for people who are not sitting next to each other. Side by side it works too, but a neighbour can see your screen.
+Not in the first version: voice (section 11), more than one room, a password, accounts, scores, languages other than English and Simplified Chinese for the game's own words, sounds and music, computer players, a button to leave a game. The game is made for people who are not sitting next to each other. Side by side it works too, but a neighbour can see your screen.
 
 It would be a failure, even if everything runs, if:
 
@@ -119,7 +119,8 @@ The look is the mockup. The owner has seen it, and the one change asked for (spe
 | File | What it does |
 |---|---|
 | `assets/art.js` | draws every picture in code: people, windows, town, cards, icons |
-| `assets/roles.js` | the 13 roles in English, and all passages and questions of the night |
+| `assets/roles.js` | the 13 roles, and all passages and questions of the night, in English and Simplified Chinese |
+| `assets/words.js` | every other text of the game in both languages, each with a code. `tools/build-review.js` prints all texts side by side |
 | `assets/ui.js` | turns drawings into page parts; `UI.render` changes only what is different, so typed text and scroll positions survive an update |
 | `assets/screens.js` | every screen as a function: plain data in, HTML out. It holds no rules. `SCREENS.show(element, name, data)` puts one on the page |
 | `assets/ui.css`, `assets/fonts.css` | the look, and our own pixel letters |
@@ -134,7 +135,7 @@ The screens were tested with 12 and 27 players at many phone and computer sizes 
 - The page is hosted on GitHub Pages, from this repository. GitHub Pages only hands out files; it cannot run a referee.
 - The referee runs on Cloudflare's free plan.
 - The repository is public. It holds no secrets, no private details, and not the owner's cards or script.
-- The game's own words are English. Names and chat may be in any language and script.
+- The game's own words are English or Simplified Chinese; each player chooses on their own phone ([Simplified Chinese](2027-01-02-simplified-chinese-design.md)). Names and chat may be in any language and script.
 - Phones ★45: iPhone with iOS 16.4 or newer, and Chrome, Edge, Samsung Internet or Firefox from the last two years.
 - Plain JavaScript without a build step for the page, like the files that exist.
 
@@ -229,7 +230,7 @@ The game suggests a mix for the number of players. The key holder may change it.
 - at least two more Blue than Red, and at least three more if Samson is in the game. Nicodemus counts as Red here, King Saul not at all;
 - Jesus and Nicodemus only together, Judas only with Jesus, Caiaphas only with Samuel, King Saul only with Samuel.
 
-If people come or go after the key holder changed the mix, the game adds or takes away Believers. If the result breaks one of these conditions, it goes back to its own suggestion. With fewer than 6 people inside, the room and the Roles screen show the mix for 6.
+If people come or go after the key holder changed the mix, only the number of Believers follows. If the result breaks one of these conditions, the game says why and does not start; it never replaces the mix ([design](2027-01-02-keep-my-roles-design.md)). With fewer than 6 people inside, the room and the Roles screen show the mix for 6.
 
 **Suggested mixes** ★17. P = Priests, B = Believers.
 
@@ -370,12 +371,12 @@ Whatever a player learns in secret is also written on their own card as a note (
 ## 8. The room, and coming back
 
 - **One room, one address, no password** ★22.
-- **Names** have 1 to 12 characters. Two people inside cannot have the same name; capital letters, spaces, dots and accents make no difference. "You", "Nobody" and the names of the 13 roles need an addition, as in "Peter W." ★44, or "Samuel fell asleep" would sound like the role.
+- **Names** have 1 to 12 characters. Two people inside cannot have the same name; capital letters, spaces, dots and accents make no difference. "You", "Nobody" and the names of the 13 roles, in English and in Chinese, need an addition, as in "Peter W." ★44, or "Samuel fell asleep" would sound like the role.
 - **Name and look** can be changed until the cards are dealt. The place in the list and the key stay.
 - **Being away.** Whoever locks the phone or looks at another app stays on the list for 2 minutes, with a dark window and the word "away". After that they are off the list, and walk in again by themselves when the phone comes back, if the page is still open.
 - **Sending somebody out.** In the room, the key holder taps a window, also a dark one, and chooses "Send out of the room" ([mockup](../mockups/send-out-of-the-room.html)). The other phone goes back to the door and says why. It can walk in again, but not by itself. During a game nobody can be sent out.
 - **The key** ★20 belongs to whoever came in first. The holder can give it to somebody else by tapping their window. Everybody else has a button "Ask for the key": the holder then has 20 seconds to answer "Keep it"; without an answer the key moves to the one who asked. This can happen once a minute. If the holder is off the list, the key goes to whoever has been inside longest. The key only matters in the room; during a game nobody has special rights, except that a key holder who chose to be the spectator watches. When the key moves, set cards and "Spectator" are forgotten.
-- **Start** ★21 first asks every phone in the room "Are you there?". When all have tapped "I am here", the cards are dealt. If somebody has not after 20 seconds, the key holder sees who it is and chooses "Start without Ben", or "Wait", which asks for another 20 seconds. If the key holder does not choose within 20 seconds, or if fewer than 6 have tapped, everybody is back in the room and nothing has started. Whoever has not tapped gets no card and keeps their place for the next game. The number of cards adapts as in 7.3.
+- **Start** ★21 first asks every phone in the room "Are you there?". When all have tapped "I am here", the cards are dealt. If somebody has not after 20 seconds, the key holder sees who it is and chooses "Start without Ben", or "Wait", which asks for another 20 seconds. If the key holder does not choose within 20 seconds, or if fewer than 6 have tapped, everybody is back in the room and nothing has started. Whoever has not tapped gets no card and keeps their place for the next game. The number of cards adapts as in 7.3; if the roles then do not fit, nobody gets a card and the key holder reads why.
 - **The deal.** Seats are given out in the order of the list, cards by chance, except for [cards that the key holder has set](2026-12-30-set-cards-design.md). A key holder who watches gets no seat. Then the door is closed. Whoever comes later reads that a game is going on, which day it is and how many are awake ★23. When the game ends, the door opens by itself.
 - **A lost connection during a game** changes nothing: the player counts as awake, and simply does not act ★24. A small sign on their window shows it, only during the talk and the vote, and only for somebody who has been without a connection for a whole minute of this day. At night nothing shows it and no phone gets a message because of it. Otherwise the attackers could see who does not need the phone at night, and that Samuel and Peter do.
 - **Coming back** on the same phone and browser happens by itself. On another phone or browser it takes the seat code, 6 letters and digits. A small button on the panel with your card shows it alone, never together with the role, so that a picture of the card does not give the seat away. If a seat is open in two places, the newest one plays. The older one closes the card, says so, and offers "Play here"; it does not connect again by itself.
@@ -418,7 +419,7 @@ Phone to server, as JSON, at most 2 KB each:
 
 | Message | Meaning |
 |---|---|
-| `hello` with the page's version and, if there is one, the seat's secret token | always the first message |
+| `hello` with the page's version (now 2) and, if there is one, the seat's secret token | always the first message |
 | `enter` with name and look | at the door, or from inside to change them; the place in the list stays |
 | `back` with a seat code | at the door |
 | `mix`, `minutes`, `pace`, `start`, `give` with a place in the list | key holder only. `mix` is the whole mix, sent at every tap; `pace` names one time and its new number of seconds |
@@ -439,6 +440,7 @@ Server to phone:
 |---|---|
 | `view`: screen, data, step number, the server's time, when the step ends, how long it is in all | always the whole view, never a list of changes, so a phone that missed something is right again at once |
 | `chat`: new lines, each marked as talk or whisper | whispers go only to the attackers and have their own numbers. After connecting: all notes of the game, the newest 300 typed lines of the talk, and in the main part of the night this night's whispers |
+| texts | never a sentence, but a code of `words.js` and its values, for example `{ k: 'note.look', round: 2, name: 'Ben', side: 'red' }`. The phone makes the sentence. A code and its values tell no more than the sentence |
 | `no` with a reason | name taken, name not allowed, room full, wrong code, too fast |
 | `moved`, `old` | this seat is now open elsewhere; this page is out of date |
 

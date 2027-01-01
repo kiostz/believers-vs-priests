@@ -4,6 +4,7 @@
 import { serve } from '../local.js';
 import { Room, ROOM } from '../src/room.js';
 import { suggest, total } from '../src/rules.js';
+import words from '../../assets/words.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms)), MIN = 60000, any = a => a[Math.floor(Math.random() * a.length)];
 const until = async (fn, ms = 4000) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await wait(4); } return !!fn(); };
@@ -52,7 +53,7 @@ const dial = (srv, p, token = p.token) => new Promise((done, no) => {
   p.think = () => setTimeout(() => { if (p.ws === ws && !p.shut && p.bot) p.answer(); }, 1 + Math.random() * 3);
   p.out = s => { if (ws.readyState === 1) ws.send(s); };
   ws.onmessage = e => { if (e.data === '{"t":"alive"}') return; p.take(e.data); if (e.data.startsWith('{"t":"view"')) { clearTimeout(late); done(p); } };
-  ws.onopen = () => { p.shut = false; p.beat = setInterval(() => p.out('{"t":"alive"}'), srv.beat); p.tell({ t: 'hello', v: 1, ...(token ? { token } : {}) }); };
+  ws.onopen = () => { p.shut = false; p.beat = setInterval(() => p.out('{"t":"alive"}'), srv.beat); p.tell({ t: 'hello', v: 2, ...(token ? { token } : {}) }); };
   ws.onclose = () => { clearInterval(p.beat); if (p.ws === ws) p.shut = true; }; ws.onerror = () => {};
 });
 const hang = p => { clearInterval(p.beat); p.shut = true; p.ws.close(); };
@@ -68,7 +69,7 @@ const bench = (saved, t = 1.8e12) => {
     clear: () => b.kept.clear(), wipe: () => b.kept.clear(), wake: ms => { b.at = ms; },
   };
   b.room = new Room(io, saved);
-  b.dial = (p, token = p.token, ip = '1') => { const c = { me: null, ok: false, ip, keep() { this.kept = { me: this.me, ok: this.ok, last: this.last }; }, phone: p }; p.c = c; p.shut = false; p.did = ''; b.conns.push(c); p.out = s => b.room.message(c, s); p.think = null; p.tell({ t: 'hello', v: 1, ...(token ? { token } : {}) }); if (!b.phones.includes(p)) b.phones.push(p); return p; };
+  b.dial = (p, token = p.token, ip = '1') => { const c = { me: null, ok: false, ip, keep() { this.kept = { me: this.me, ok: this.ok, last: this.last }; }, phone: p }; p.c = c; p.shut = false; p.did = ''; b.conns.push(c); p.out = s => b.room.message(c, s); p.think = null; p.tell({ t: 'hello', v: 2, ...(token ? { token } : {}) }); if (!b.phones.includes(p)) b.phones.push(p); return p; };
   b.hang = p => { p.shut = true; b.conns = b.conns.filter(x => x !== p.c); b.room.closed(p.c); };
   b.play = () => { for (let r = 0; r < 12; r++) { let moved = false; for (const p of b.phones) if (p.bot && !p.shut && p.seen !== p.got) { p.seen = p.got; p.answer(); moved = true; } if (!moved) return; } };
   b.pass = ms => { const end = b.t + ms; let r = 0; while (b.at && b.at <= end && r++ < 5000) { b.t = Math.max(b.t, b.at); b.at = null; b.room.tick(); b.play(); } b.t = end; };
@@ -102,8 +103,8 @@ job('the mix and its conditions', ok => {
   ok(sorted(d().counts) === sorted({ samuel: 1, saul: 1, priest: 1, believer: 3 }), 'the suggestion for 6 is Samuel, King Saul, 1 Priest, 3 Believers');
   const p7 = b.dial(new Phone('Seven')); p7.enter(); ok(sorted(d().counts) === sorted({ samuel: 1, peter: 1, samson: 1, caiaphas: 1, priest: 1, believer: 2 }), 'the suggestion for 7');
   a[1].tell({ t: 'mix', counts: { priest: 1, believer: 6 } }); ok(!d().own, 'only the key holder changes the mix');
-  a[0].tell({ t: 'mix', counts: { priest: 2, believer: 4 } }); ok(d().own && d().wrong === '1 missing.', 'one card missing is said'); a[0].do('start'); ok(!d().calling, 'a wrong mix cannot start');
-  for (const [c, w] of [[{ believer: 7 }, /priest/], [{ priest: 1, jesus: 1, believer: 5 }, /Nicodemus/], [{ priest: 1, saul: 1, believer: 5 }, /Samuel/], [{ priest: 1, caiaphas: 1, believer: 5 }, /Samuel/], [{ priest: 1, judas: 1, believer: 5 }, /Jesus/], [{ priest: 3, believer: 4 }, /too many/], [{ priest: 2, believer: 5 }, /^$/]]) { a[0].tell({ t: 'mix', counts: c }); b.t += 2000; ok(w.test(d().wrong), `${JSON.stringify(c)}: ${d().wrong}`); }
+  a[0].tell({ t: 'mix', counts: { priest: 2, believer: 4 } }); ok(d().own && words.say(d().wrong) === '1 role is missing for 7 players.', 'one card missing is said'); a[0].do('start'); ok(!d().calling, 'a wrong mix cannot start');
+  for (const [c, w] of [[{ believer: 7 }, /priest/], [{ priest: 1, jesus: 1, believer: 5 }, /Nicodemus/], [{ priest: 1, saul: 1, believer: 5 }, /Samuel/], [{ priest: 1, caiaphas: 1, believer: 5 }, /Samuel/], [{ priest: 1, judas: 1, believer: 5 }, /Jesus/], [{ priest: 3, believer: 4 }, /too many/], [{ priest: 2, believer: 5 }, /^$/]]) { a[0].tell({ t: 'mix', counts: c }); b.t += 2000; ok(w.test(words.say(d().wrong)), `${JSON.stringify(c)}: ${words.say(d().wrong)}`); }
   const p8 = b.dial(new Phone('Eight')); p8.enter(); ok(d().counts.believer === 6 && d().own && !d().wrong, 'somebody comes: one more Believer');
   a[0].tell({ t: 'minutes', minutes: 99 }); ok(d().minutes === 10, 'at most 10 minutes of talk'); a[0].tell({ t: 'minutes', minutes: 2 }); a[1].tell({ t: 'minutes', minutes: 7 }); ok(d().minutes === 2, 'only the key holder changes the minutes');
   const set = (p, what, seconds) => p.tell({ t: 'pace', what, seconds }), pace = () => JSON.stringify(a[1].v.d.pace); ok(pace() === '{"choose":30,"done":3,"ready":10}', `the times at the start: ${pace()}`);
@@ -115,14 +116,14 @@ job('the mix and its conditions', ok => {
 job('the roll call', ok => {
   let b = bench(), a = b.fill(8); const here = list => { for (const p of list) if (p.v.d.box === 'here') p.do('here'); };
   a[1].do('start'); ok(!a[0].v.d.calling, 'only the key holder starts'); a[0].do('start'); ok(a[0].v.d.box !== 'here' && a.slice(1).every(p => p.v.d.box === 'here'), 'everybody else is asked'); here(a); ok(a.every(p => p.v.s === 'role'), 'all there: the cards are dealt at once');
-  b = bench(); a = b.fill(8); a[0].do('start'); here(a.slice(0, 7)); ok(a[0].v.d.box === undefined, 'no question before 20 seconds'); b.pass(ROOM.roll + 100); ok(a[0].v.d.box === 'missing' && a[0].v.d.boxData.names === a[7].name && a[7].v.d.box === 'here', 'the key holder sees who is missing');
+  b = bench(); a = b.fill(8); a[0].do('start'); here(a.slice(0, 7)); ok(a[0].v.d.box === undefined, 'no question before 20 seconds'); b.pass(ROOM.roll + 100); ok(a[0].v.d.box === 'missing' && a[0].v.d.boxData.names.join() === a[7].name && a[7].v.d.box === 'here', 'the key holder sees who is missing');
   a[0].do('wait'); ok(a[0].v.d.box === undefined && a[0].v.d.calling, 'wait asks for another 20 seconds'); b.pass(ROOM.roll + 100); ok(a[0].v.d.box === 'missing', 'asked again'); a[0].do('without');
   ok(a.slice(0, 7).every(p => p.v.s === 'role') && total(a[0].v.d.counts) === 7, 'start without: 7 cards'); ok(a[7].v.s === 'enter' && a[7].v.d.member && a[7].v.d.playing.of === 7, 'who is left out keeps the place and sees that a game is on');
   a[7].enter('Another'); ok(a[7].v.s === 'enter' && !a[7].no.length, 'may still change the name'); for (const p of a.slice(0, 4)) p.do('stop'); ok(a[7].v.s === 'room' && a[7].v.d.players.length === 8, 'and is in the room again after the game');
   b = bench(); a = b.fill(7); a[0].do('start'); here(a.slice(0, 6)); b.pass(ROOM.roll + 100); ok(a[0].v.d.box === 'missing', 'missing'); b.pass(ROOM.roll + 100); ok(!a[0].v.d.calling && !a[0].v.d.box && a[6].v.d.box === undefined, 'no answer of the key holder: back in the room');
   a[0].do('start'); here(a.slice(0, 5)); b.pass(ROOM.roll + 100); ok(!a[0].v.d.calling && a.every(p => p.v.s === 'room'), 'fewer than 6: back in the room');
   a[0].do('start'); here(a.slice(0, 6)); b.hang(a[6]); b.pass(ROOM.roll + 100); ok(a[0].v.d.box === 'missing', 'somebody drops during the call'); b.dial(a[6]); ok(a[6].v.d.box === 'here', 'and is asked when back'); a[6].do('here'); ok(a.every(p => p.v.s === 'role'), 'and the game starts with everybody');
-  b = bench(); a = b.fill(7); b.hang(a[6]); b.pass(ROOM.away - 10000); a.slice(0, 6).forEach(p => p.do('x')); a[0].do('start'); here(a.slice(0, 6)); b.pass(11000); ok(a[0].v.s === 'role' || (a[0].v.d.box === 'missing' ? a[0].v.d.boxData.names !== '' : true), 'the missing one leaves the list during the call: the question names nobody');
+  b = bench(); a = b.fill(7); b.hang(a[6]); b.pass(ROOM.away - 10000); a.slice(0, 6).forEach(p => p.do('x')); a[0].do('start'); here(a.slice(0, 6)); b.pass(11000); ok(a[0].v.s === 'role' || (a[0].v.d.box === 'missing' ? a[0].v.d.boxData.names.length > 0 : true), 'the missing one leaves the list during the call: the question names nobody');
   b = bench(); a = b.fill(5); a[0].do('start'); ok(!a[0].v.d.calling, 'five cannot start');
 });
 job('the key', ok => {
@@ -219,7 +220,7 @@ const evening = (size, speed) => job(`an evening with ${size} phones, two games`
       const door = new Phone('Late'); await dial(srv, door); door.enter(); await until(() => door.no.length); ok(door.v.s === 'enter' && door.v.d.playing && door.no[0] === 'playing', 'a late comer stays at the door'); let drops = 0, back = 0; const stop = Date.now() + 14000;
       while (a.some(p => !p.v || p.v.s !== 'end') && Date.now() < stop) { if (game === 2 && drops < 25) { const p = any(a); if (!p.shut && p.v.s !== 'end') { drops++; hang(p); await wait(Math.random() * 20); const n = p.v.n; await dial(srv, p); if (p.v.n >= n || p.v.s === 'end') back++; } } await wait(10); }
       ok(a.every(p => p.v.s === 'end'), `game ${game} ends (${a.map(p => p.v.s).filter((s, k, l) => l.indexOf(s) === k)})`); ok(back === drops, `${drops - back} of ${drops} did not get their seat back`);
-      ok(a.every(p => p.v.d.players && p.v.d.players.length === size && p.v.d.winner === a[0].v.d.winner && p.v.d.why === a[0].v.d.why), 'the same end for everybody'); ok(a.every(p => same(p.chat, a[0].chat)) && a[0].chat.some(l => l.note), `the same chat for everybody (${a.map(p => p.chat.length)})`);
+      ok(a.every(p => p.v.d.players && p.v.d.players.length === size && p.v.d.winner === a[0].v.d.winner && words.say(p.v.d.why) && same(p.v.d.why, a[0].v.d.why)), 'the same end for everybody'); ok(a.every(p => same(p.chat, a[0].chat)) && a[0].chat.some(l => l.note), `the same chat for everybody (${a.map(p => p.chat.length)})`);
       ok(await until(() => door.v.s === 'enter' && !door.v.d.playing), 'the door opens again'); const secret = a.map(p => p.token); ok(![...a, door].some(p => p.all.some(t => secret.some(s => t.includes(s) && !(t.startsWith('{"t":"you"') && s === p.token)))), 'nobody is sent the token of somebody else'); hang(door);
       a.forEach(p => { p.bot = false; }); a.slice(0, size - 2).forEach(p => p.do('replay')); ok(await until(() => a.slice(0, size - 2).every(p => p.v.s === 'room')) && a[size - 1].v.s === 'end', 'Play again closes the end screen only for those who press it');
     }

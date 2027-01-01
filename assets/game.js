@@ -2,7 +2,7 @@
  * It connects to the referee, shows what the referee sends (screens.js draws it), and sends what the player does. It knows no rules and no secrets. */
 (function (root) {
 'use strict';
-const { UI, SCREENS, ROLES, Art, SETTINGS } = root, VERSION = 1, el = document.getElementById('game');
+const { UI, SCREENS, WORDS, Art, SETTINGS } = root, VERSION = 2, el = document.getElementById('game');
 const HERE = /^(localhost$|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname), /* this computer, or one in the same Wi-Fi */ SEAT = HERE ? new URLSearchParams(location.search).get('seat') || '' : ''; // ?seat=2: several players on one computer, only for testing
 const BASE = HERE ? location.origin : (SETTINGS.server || '').replace(/\/$/, '');
 const memory = {}, store = { // some browsers refuse to keep anything; the game works all the same
@@ -23,7 +23,7 @@ const send = o => { if (!ws || ws.readyState !== 1) return false; ws.send(JSON.s
 const reach = async () => { try { const c = new AbortController(), t = setTimeout(() => c.abort(), 5000), r = await fetch(BASE + '/ok', { cache: 'no-store', signal: c.signal }); clearTimeout(t); return r.ok; } catch { return false; } };
 const connect = async () => {
   clearTimeout(again); if (ws || away || old) return;
-  if (!BASE) { trouble = 'The game is not open yet. Please come back later.'; draw(); return; }
+  if (!BASE) { trouble = { k: 'door.closed' }; draw(); return; }
   const mark = ws = {}, fine = tries ? await reach() : null; if (ws !== mark) return; // first an ordinary request, then the connection, never both at once
   let s; try { s = new WebSocket(BASE.replace(/^http/, 'ws') + '/ws'); } catch { ws = null; later(); return; } ws = s;
   const hang = setTimeout(() => { if (s.readyState === 1) return; lost(s); if (fine) fresh(); }, 6000); // the network is fine, but the browser cannot connect any more: load the page again
@@ -31,7 +31,7 @@ const connect = async () => {
   s.onmessage = e => { heard = Date.now(); let m; try { m = JSON.parse(e.data); } catch { return; } if (ws === s && ON[m.t]) ON[m.t](m); };
   s.onclose = s.onerror = () => { clearTimeout(hang); lost(s); };
 };
-const lost = s => { if (ws !== s) return; ws = null; open = false; try { s.close(); } catch { /* closed */ } if (!V && Date.now() - since > 20000) trouble = 'This network does not let the game through. Try another one, for example mobile data.'; draw(); later(); };
+const lost = s => { if (ws !== s) return; ws = null; open = false; try { s.close(); } catch { /* closed */ } if (!V && Date.now() - since > 20000) trouble = { k: 'door.network' }; draw(); later(); };
 const later = () => { clearTimeout(again); if (away || old) return; tries++; again = setTimeout(connect, document.hidden ? 15000 : Math.min(8000, 300 * 2 ** Math.min(tries, 5)) * (.7 + Math.random() * .6)); };
 const fresh = () => { let t = 0; try { t = +sessionStorage.getItem('fresh') || 0; } catch { return; } if (Date.now() - t < 60000) return; try { sessionStorage.setItem('fresh', Date.now()); } catch { return; } location.reload(); };
 const alive = () => { if (!ws || ws.readyState !== 1) { if (!ws) { tries = 0; connect(); } return; } const s = ws, at = Date.now(); send({ t: 'alive' }); setTimeout(() => { if (ws === s && heard < at) lost(s); }, 5000); }; // some phones never report a lost connection
@@ -62,7 +62,6 @@ const plain = s => s.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200b
 const taken = () => { const f = el.querySelector('.compose input'); if (f && plain(f.value) === sent) f.value = ''; sent = ''; };
 
 /* ---------- drawing ---------- */
-SCREENS.BOX.soon = ['key', 'One moment', 'Somebody has asked for the key a moment ago. Try again in a minute.', ['Got it', 'type']];
 const flicker = () => { L.still = true; L.t = setTimeout(() => { L.still = false; draw(); }, 1300); };
 const left = () => (V && V.ends ? Math.max(0, V.ends - Date.now() - skew) : 0), clock = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const chatApp = /MicroMessenger|WhatsApp|Line\/|FBAN|FBAV|FB_IAB|Instagram|Telegram|KAKAOTALK/i.test(navigator.userAgent);
@@ -70,7 +69,7 @@ const draw = () => {
   let s = V ? V.s : 'enter', v = V ? { ...V.d } : {};
   if (V && V.n) { v.lamp = V.len ? left() / V.len : 0; v.left = V.ends ? clock(left()) : ''; }
   if (s === 'room' && P.door) { s = 'enter'; v = { member: true, inside: v.players.length, box: v.box, boxData: v.boxData }; }
-  if (s === 'enter') Object.assign(v, { name: D.name, look: D.look, problem: D.problem, trouble, hint: chatApp ? 'Better open this page in Safari or Chrome, so that you do not lose your seat.' : '' });
+  if (s === 'enter') Object.assign(v, { name: D.name, look: D.look, problem: D.problem, trouble, hint: chatApp ? { k: 'door.browser' } : '' });
   if (s === 'room' && P.roles) { const guest = v.me === v.host ? '' : v.players[v.host].name; s = 'roles'; v = { ...v, n: Math.max(SCREENS.LEAST, v.plays), guest, counts: P.counts || v.counts }; }
   if (s === 'room') v.copied = P.copied;
   if (s === 'role') { v.back = !L.face; v.seen = L.seen || v.ready; }
@@ -79,8 +78,9 @@ const draw = () => {
   if (v.passage && (L.opened || v.result)) v.passage = '';
   if (s === 'morning' || s === 'rise') v.still = L.still;
   if (s === 'watch') v.chat = v.whispers ? whisper : talk; else if (s === 'priests') v.chat = [{ note: v.intro, icon: 'hood' }, ...whisper]; else if (s === 'talk' || s === 'asleep') v.chat = talk;
-  if (v.chat && L.slow) v.chat = [...v.chat, { note: 'One moment. That was very fast.', icon: 'lamp' }];
+  if (v.chat && L.slow) v.chat = [...v.chat, { note: { k: 'say.fast' }, icon: 'lamp' }];
   if (s === 'room' && CARDS.includes(L.box)) { const d = v.me === v.host && about(L.data.name); if (d) L.data = d; else L.box = ''; } // the list, the cards or the key may have moved
+  if (L.box === 'unfit') { if (s === 'room' && v.me === v.host && v.wrong) L.data = { wrong: v.wrong }; else L.box = ''; } // the roles may fit by now
   v.peek = L.peek; if (v.box && L.closed === v.box) v.box = ''; if (L.box && !v.box) { v.box = L.box; v.boxData = L.data; } // a question of the referee comes first
   if (old) v.box = 'old'; else if (away) v.box = 'moved'; else if (V && !open) v.box = 'lost';
   const wide = s === 'talk' && innerWidth >= 1000; if (wide) s = 'desk'; el.classList.toggle('wide', wide);
@@ -107,13 +107,15 @@ const CARDS = ['guest', 'own', 'cards'];
 const about = name => { const p = V.d.players.find(x => x.name === name); if (!p) return null; const has = {}; for (const x of V.d.players) if (x.set && x !== p) (has[x.set] = has[x.set] || []).push(x.name); return { ...p, me: V.d.players[V.d.me] === p, counts: V.d.counts, has }; }; // what the small windows of the key holder say about one player
 const guest = () => ({ seat: V.d.players.findIndex(p => p.name === L.data.name), name: L.data.name }); // the list may have moved since the window was tapped
 const door = i => { L.box = ''; P = { door: true }; D.problem = ''; D.name = V.d.players[i].name; D.look = V.d.players[i].look; };
+const tongue = l => { WORDS.lang = l; document.documentElement.lang = l === 'zh' ? 'zh-Hans' : 'en'; document.title = WORDS.text('title'); document.body.classList.toggle('zh', l === 'zh'); }; // only this phone knows it
 const DO = {
+  lang: () => { const l = WORDS.lang === 'zh' ? 'en' : 'zh'; store.set('lang', l); tongue(l); },
   letters: () => { const k = UI.LETTERS[(UI.LETTERS.indexOf(store.get('letters') || 'pixel') + 1) % 3]; store.set('letters', k); UI.letters(k); },
   look: () => { const f = el.querySelector('input[name=name]'); if (f) D.name = f.value; D.look = (D.look + 1) % Art.FOLK.length; },
   enter, back: () => { const f = el.querySelector('input[name=code]'); if (f && f.value.trim()) send({ t: 'back', code: f.value }); },
   how: () => { L.box = 'how'; }, type: () => { if (L.box) L.box = ''; else L.closed = V.d.box; },
   invite: async () => { const link = location.origin + location.pathname; try { await navigator.clipboard.writeText(link); } catch { try { await navigator.share({ url: link }); } catch { return; } } P.copied = true; draw(); setTimeout(() => { P.copied = false; draw(); }, 1600); },
-  roles: () => { P = { roles: true }; }, suggest: () => { P.counts = null; send({ t: 'suggest' }); },
+  roles: () => { L.box = ''; P = { roles: true }; }, unfit: () => { L.box = 'unfit'; }, suggest: () => { P.counts = null; send({ t: 'suggest' }); },
   flip: r => mix(c => { c[r] = c[r] ? 0 : 1; }), more: r => mix(c => { c[r] = Math.min(SCREENS.MAX[r], (c[r] || 0) + 1); }), less: r => mix(c => { c[r] = Math.max(r === 'priest' ? 1 : 0, (c[r] || 0) - 1); }),
   longer: () => send({ t: 'minutes', minutes: V.d.minutes + 1 }), shorter: () => send({ t: 'minutes', minutes: V.d.minutes - 1 }),
   faster: k => pace(k, 1), slower: k => pace(k, -1),
@@ -140,7 +142,7 @@ el.addEventListener('submit', e => { e.preventDefault(); const f = e.target.quer
 let lock = null; const stay = async () => { if (lock || !navigator.wakeLock || document.hidden) return; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch { lock = null; } }; // keep the screen on
 
 /* ---------- start ---------- */
-UI.init(); UI.letters(store.get('letters') || 'pixel'); SCREENS.LEAST = 6;
+UI.init(); tongue(store.get('lang') || (/^zh\b/i.test(navigator.language || '') ? 'zh' : 'en')); UI.letters(store.get('letters') || 'pixel'); SCREENS.LEAST = 6;
 fit(); addEventListener('resize', fit); if (root.visualViewport) root.visualViewport.addEventListener('resize', fit); if (document.fonts) document.fonts.ready.then(draw);
 connect();
 })(window);

@@ -6,6 +6,8 @@ Fewer than 6 people? Whoever has the key taps "Add a bot". Easy bots choose by c
 
 Whoever has the key can also decide who gets which card: tap a player's window and choose one. Tap your own window to take a card yourself, or to watch the game as spectator with all cards open.
 
+Every player chooses English or Simplified Chinese on their own phone.
+
 It is not online yet. You can already try it on your own computer.
 
 ## Try it on your own computer
@@ -41,4 +43,4 @@ About 30 minutes, free, no bank card needed. Only the owner of this repository c
 | `server/local.js`, `server/bots.js` | the same referee on your own computer, and the computer players |
 | `server/test/` | the tests: `npm test` in the folder `server` |
 | `mockup.html` | all cards and screens on one page |
-| `docs/` | the design, with every decision |
+| `docs/` | the design, with every decision, and `chinese-review.html`, all texts in both languages side by side (made by `node tools/build-review.js`) |

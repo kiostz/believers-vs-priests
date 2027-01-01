@@ -8,6 +8,8 @@ import assert from 'node:assert';
 import { SPECIAL, NOBODY, suggest, deal, act, over, awake, side, seatOf, targets, strikes } from '../src/rules.js';
 import { view } from '../src/views.js';
 import { Room, ROOM } from '../src/room.js';
+import words from '../../assets/words.js';
+import roles from '../../assets/roles.js';
 
 let seed = Number(process.argv[2]) || 7;
 const rnd = n => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) % n; };
@@ -51,23 +53,25 @@ const CHANGES = {
   'whom Samson takes along': g => { if (g.step !== 'samson') return null; const h = copy(g); h.pillar = g.pillar == null ? any(awake(g)) : null; return [h, [g.falling]]; },
   'how somebody votes': g => { if (g.step !== 'vote') return null; const h = copy(g), k = any(awake(g)); h.vote.on[k] = any([NOBODY, ...awake(g)]); return [h, [k]]; },
   'who is ready': g => { const a = g.ready.length ? any(g.ready) : null, rest = seats(g).filter(k => !g.ready.includes(k)); if (a == null || !rest.length) return null; const h = copy(g), b = any(rest); h.ready = g.ready.map(k => (k === a ? b : k)); return [h, [a, b]]; },
-  'what others have written down': g => { const h = copy(g), k = any(seats(g)); h.seats[k].notes.push('something secret'); return [h, [k]]; },
+  'what others have written down': g => { const h = copy(g), k = any(seats(g)); h.seats[k].notes.push({ k: 'note.kissed', round: 99 }); return [h, [k]]; },
   'who has closed a picture': g => { if (!NIGHT.includes(g.step)) return null; const h = copy(g), k = any(seats(g)); h.night.shut.push(k, g.n + ':' + k); return [h, [k]]; },
 };
-const ROLE = /jesus|samuel|peter|samson|stephen|nathanael|believer|priest|judas|caiaphas|nicodemus|saul|medium/gi;
+const ENGLISH = Object.fromEntries(Object.entries(roles.ROLES).map(([k, r]) => [r.zh.name, k])), ROLE = new RegExp([...Object.keys(roles.ROLES), ...Object.keys(ENGLISH)].join('|'), 'gi');
+/* What a phone makes of the codes in a view: the codes, their values and the sentences are all searched, in both languages. */
+const spoken = x => (!x || typeof x !== 'object' ? '' : (typeof x.k === 'string' ? words.LANGS.map(l => words.say(x, l)).join(' ') + ' ' : '') + Object.values(x).map(spoken).join(' '));
 /* Read every view as text: which words are in it that this player may not read? */
 const read = (g, i) => {
   if (g.step === 'end') return; note('views read as text'); const [s, d] = view(g, i, { code: 'code of ' + i }), r = g.seats[i].role, pack = g.step === 'night' && g.night.pack.includes(i), vision = NIGHT.includes(g.step) && g.night.vision === i, eyes = r === 'jesus' && g.step === 'night' && g.round === 3;
-  const { counts, role, notes, event, act: what, passage, verse, skill, samson, note: hint, ...rest } = d, acts = (NIGHT.includes(g.step) && g.night.ev && g.night.ev.who === i) || (r === 'samuel' && g.step === 'night'), text = json(acts ? rest : { ...rest, hint }), at = `${r} in step ${g.step} (${s})`;
+  const { counts, role, notes, event, act: what, passage, verse, skill, samson, note: hint, ...rest } = d, acts = (NIGHT.includes(g.step) && g.night.ev && g.night.ev.who === i) || (r === 'samuel' && g.step === 'night'), shown = acts ? rest : { ...rest, hint }, text = json(shown) + ' ' + spoken(shown), at = `${r} in step ${g.step} (${s})`;
   if (role !== r) fault('a wrong card', at); if (json(notes) !== json(g.seats[i].notes)) fault('notes that are not on the own card (or missing ones)', at); if (json(counts) !== json(g.counts)) fault('the numbers of the roles change', at);
   if (event && event !== g.night.ev.role) fault('a wrong event', at); if (skill && skill !== r) fault('a skill of somebody else is asked for', at); if (samson && g.step !== 'samson' && g.step !== 'news') fault('Samson is named', at);
   for (const [w] of text.matchAll(ROLE)) {
-    const x = w.toLowerCase(), ok = x === r || (x === 'samson' && g.step === 'news') || (x === 'priest' && pack) || (x === 'samuel' && (vision || r === 'medium')) || (x === 'medium' && (vision || r === 'saul')) || (r === 'judas' && pack);
+    const x = ENGLISH[w] || w.toLowerCase(), ok = x === r || (x === 'samson' && g.step === 'news') || (x === 'priest' && pack) || (x === 'samuel' && (vision || r === 'medium')) || (x === 'medium' && (vision || r === 'saul')) || (r === 'judas' && pack);
     if (!ok) fault(`the word ${x} is on the phone of ${at}`, text.slice(0, 300));
   }
   if (/"(camp|tag)":/.test(text) && !pack && !eyes && !vision) fault(`sides are marked on the phone of ${at}`, text.slice(0, 300));
   if (d.known && (!g.seats[i].up || !['talk', 'vote'].includes(g.step) || !['jesus', 'samuel', 'saul', 'medium'].includes(r))) fault(`marks on the phone of ${at}`, json(d.known));
-  g.seats.forEach((q, k) => { if (k === i) return; if (text.includes('code of ' + k + '"')) fault('a seat code of somebody else', at); for (const t of q.notes) if (!g.seats[i].notes.some(x => x.includes(t)) && json(d).includes(json(t).slice(1, -1))) fault(`notes of somebody else on the phone of ${at}`, t); });
+  g.seats.forEach((q, k) => { if (k === i) return; if (text.includes('code of ' + k + '"')) fault('a seat code of somebody else', at); for (const t of q.notes) if (!g.seats[i].notes.some(x => json(x) === json(t)) && json(d).includes(json(t))) fault(`notes of somebody else on the phone of ${at}`, json(t)); });
   for (const key of ['risen', 'fallen']) if (d[key] && d[key].length > 1) { note(key + ' with two names'); const a = d[key].map(p => p.name); if (json(a) !== json([...a].sort())) fault(`"${key}": the names are not in alphabetical order, Jesus always comes first`, `step ${g.step}, day ${g.round}: ${a.join(', ')}; Jesus is ${g.seats[seatOf(g, 'jesus')].name}`); }
 };
 /* An event goes on in two ways: nobody but the one who acts may see a difference before the talk (Jesus: before the talk; the new Medium at once). */
@@ -135,11 +139,11 @@ const table = n => {
   w.say = (c, o) => { try { w.room.message(c, typeof o === 'string' ? o : json(o)); return true; } catch (e) { fault(`the server throws an error (${e.message})`, typeof o === 'string' ? o : json(o)); return false; } };
   w.token = c => { const t = c.got.map(x => JSON.parse(x)).filter(m => m.t === 'you').pop(); return t && t.token; };
   w.pass = ms => { w.now += ms; if (w.alarm != null && w.now >= w.alarm) w.room.tick(); };
-  w.players = Array.from({ length: n }, (_, k) => { const c = w.open(); w.say(c, { t: 'hello', v: 1 }); w.say(c, { t: 'enter', name: NAMES[k], look: k }); c.token = w.token(c); return c; });
-  w.door = w.open('2'); w.say(w.door, { t: 'hello', v: 1 }); // somebody who only stands at the door
+  w.players = Array.from({ length: n }, (_, k) => { const c = w.open(); w.say(c, { t: 'hello', v: 2 }); w.say(c, { t: 'enter', name: NAMES[k], look: k }); c.token = w.token(c); return c; });
+  w.door = w.open('2'); w.say(w.door, { t: 'hello', v: 2 }); // somebody who only stands at the door
   w.start = () => { const key = w.players.find(c => c.me === w.room.S.key); w.say(key, { t: 'do', do: 'start' }); for (const c of w.players) w.say(c, { t: 'do', do: 'here' }); assert(w.room.S.game, 'the game has not started'); };
   w.seat = c => (w.room.S.game ? w.room.S.game.ids.indexOf(c.me) : -1);
-  w.back = c => { c.open = false; w.room.closed(c); const d = w.open(); d.token = c.token; w.say(d, { t: 'hello', v: 1, token: c.token }); w.players[w.players.indexOf(c)] = d; return d; };
+  w.back = c => { c.open = false; w.room.closed(c); const d = w.open(); d.token = c.token; w.say(d, { t: 'hello', v: 2, token: c.token }); w.players[w.players.indexOf(c)] = d; return d; };
   /* Which other connections get something because of this? */
   w.because = fn => { const was = w.all.map(c => c.got.length); fn(); return w.all.filter((c, k) => c.got.length > (was[k] ?? 0)); };
   /* No token and no seat code of somebody else in anything that was ever sent. */
@@ -171,7 +175,7 @@ for (const n of [6, 9, 11, 13, 15, 18, 22, 27]) for (let turn = 0; turn < 3 && D
   w.start(); until('vote'); const far = w.players[8], near = w.players[1]; far.open = false; w.room.closed(far); until('night'); w.say(w.players[0], { t: 'do', do: 'stop' }); const before = stopOf(near.got.at(-1));
   until('late'); w.now = g().ends - 10; const idle = w.because(() => w.say(w.players[2], { t: 'do', do: 'nothing', n: -1 })).filter(c => c !== w.players[2]);
   if (idle.length) fault('at night every phone is told that a connection has been lost for 2 minutes, by the number behind "want to stop" (and only when somebody else acts)', `${before} then ${stopOf(near.got.at(-1))} in step ${g().step}, sent to ${idle.length} phones`);
-  const back = w.because(() => { const d = w.open(); w.say(d, { t: 'hello', v: 1, token: far.token }); }).filter(c => w.players.includes(c)); if (back.length) fault('at night every phone gets a message at the moment when a lost connection comes back, by the number behind "want to stop"', `${stopOf(near.got.at(-1))} in step ${g().step}, sent to ${back.length} phones`);
+  const back = w.because(() => { const d = w.open(); w.say(d, { t: 'hello', v: 2, token: far.token }); }).filter(c => w.players.includes(c)); if (back.length) fault('at night every phone gets a message at the moment when a lost connection comes back, by the number behind "want to stop"', `${stopOf(near.got.at(-1))} in step ${g().step}, sent to ${back.length} phones`);
 }
 /* Too late: the time of the step is up, but the clock has not told the room yet. */
 {
@@ -188,22 +192,22 @@ for (const n of [6, 9, 11, 13, 15, 18, 22, 27]) for (let turn = 0; turn < 3 && D
   const poor = w.players[3]; for (const d of ['start', 'without', 'wait', 'hold', 'give', 'addbot', 'kick']) { const was = json([S.key, S.roll, S.game, S.list.length]); w.say(poor, { t: 'do', do: d, seat: 3 }); if (json([S.key, S.roll, S.game, S.list.length]) !== was) fault(`"${d}" works without the key`, ''); }
   for (const o of [{ t: 'mix', counts: { priest: 5 } }, { t: 'minutes', minutes: 9 }, { t: 'pace', what: 'choose', seconds: 60 }, { t: 'suggest' }]) { const was = json([S.mix, S.minutes, S.pace]); w.say(poor, o); if (json([S.mix, S.minutes, S.pace]) !== was) fault(`"${o.t}" works without the key`, ''); }
   // raw texts, from somebody who has only just connected and from a player
-  const raw = ['', '{', 'null', '1', '"x"', '[]', '[[]]', '{}', '{"t":null}', '{"__proto__":{"t":"hello","v":1}}', '{"t":"hello","v":{"toString":1,"valueOf":1}}', '{"t":"hello","v":[1]}', '{"t":"hello","v":1,"token":{"a":1}}', '{"t":"hello","v":1,"token":"__proto__"}', '{"t":"enter","name":{"toString":1,"valueOf":1}}', '{"t":"enter","name":[["a"]]}', '{"t":"back","code":{"toString":1,"valueOf":1}}', '{"t":"back","code":""}', '{"t":"do","do":"give","seat":{"toString":1,"valueOf":1}}', '{"t":"do","do":"give","seat":"__proto__"}', '{"t":"do","do":{"toString":1}}', '{"t":"mix","counts":[1,2]}', '{"t":"mix","counts":{"__proto__":{"priest":3},"priest":1e99}}', '{"t":"minutes","minutes":1e99}', '['.repeat(2000), `{"t":"enter","name":${'['.repeat(900)}${']'.repeat(900)}}`];
-  for (const text of raw) { const c = w.open(); w.say(c, text); w.say(c, { t: 'hello', v: 1 }); w.say(c, text); c.open = false; w.room.closed(c); w.now += 20000; w.say(w.players[4], text); }
+  const raw = ['', '{', 'null', '1', '"x"', '[]', '[[]]', '{}', '{"t":null}', '{"__proto__":{"t":"hello","v":2}}', '{"t":"hello","v":{"toString":1,"valueOf":1}}', '{"t":"hello","v":[1]}', '{"t":"hello","v":2,"token":{"a":1}}', '{"t":"hello","v":2,"token":"__proto__"}', '{"t":"enter","name":{"toString":1,"valueOf":1}}', '{"t":"enter","name":[["a"]]}', '{"t":"back","code":{"toString":1,"valueOf":1}}', '{"t":"back","code":""}', '{"t":"do","do":"give","seat":{"toString":1,"valueOf":1}}', '{"t":"do","do":"give","seat":"__proto__"}', '{"t":"do","do":{"toString":1}}', '{"t":"mix","counts":[1,2]}', '{"t":"mix","counts":{"__proto__":{"priest":3},"priest":1e99}}', '{"t":"minutes","minutes":1e99}', '['.repeat(2000), `{"t":"enter","name":${'['.repeat(900)}${']'.repeat(900)}}`];
+  for (const text of raw) { const c = w.open(); w.say(c, text); w.say(c, { t: 'hello', v: 2 }); w.say(c, text); c.open = false; w.room.closed(c); w.now += 20000; w.say(w.players[4], text); }
   if (S.list.length !== 9) for (const m of [...S.list]) if (!NAMES.includes(m.name)) S.list.splice(S.list.indexOf(m), 1);
-  w.players = w.players.map(c => (c.open && c.me && c.ok ? c : (() => { const d = w.open(); d.token = c.token; w.say(d, { t: 'hello', v: 1, token: c.token }); return d; })()));
+  w.players = w.players.map(c => (c.open && c.me && c.ok ? c : (() => { const d = w.open(); d.token = c.token; w.say(d, { t: 'hello', v: 2, token: c.token }); return d; })()));
   w.start(); const g = w.room.S.game;
   for (let k = 0; k < 6000 && w.room.S.game && Date.now() - START < 25000; k++) {
     if (k % 40 === 0) w.pass(g.ends ? Math.max(0, g.ends - w.now) : 0); if (!w.room.S.game) break; w.now += 40; const c = any(w.players); if (!c.open || !c.me) continue;
     const o = one(c), old = chance(30); if (old) { o.n = any([g.n - 1, g.n + 1, String(g.n), [g.n], null]); o.t = any(['pick', 'do', 'say']); if (o.do === 'stop') o.do = 'act'; if (chance(60)) o.seat = rnd(9); }
     const was = old ? json(w.room.S) : '', n = g.n; note('odd messages'); w.say(c, o); if (old && w.room.S.game && g.n === n && json(w.room.S) !== was) fault('a message with a wrong step number has an effect', json(o));
-    if (!c.open) { const d = w.open(); d.token = c.token; w.say(d, { t: 'hello', v: 1, token: c.token }); w.players[w.players.indexOf(c)] = d; }
-    else if (!c.me) w.say(c, { t: 'hello', v: 1, token: c.token });
+    if (!c.open) { const d = w.open(); d.token = c.token; w.say(d, { t: 'hello', v: 2, token: c.token }); w.players[w.players.indexOf(c)] = d; }
+    else if (!c.me) w.say(c, { t: 'hello', v: 2, token: c.token });
   }
 }
 /* Somebody whose connection the server closes, or who says hello again without a token, must count as away, or stays in the room for ever. */
 {
-  const w = table(7), flood = w.players[2], again = w.players[4], who = [flood.me, again.me]; for (let k = 0; k < 200 && flood.open; k++) w.say(flood, { t: 'nothing' }); w.say(again, { t: 'hello', v: 1 });
+  const w = table(7), flood = w.players[2], again = w.players[4], who = [flood.me, again.me]; for (let k = 0; k < 200 && flood.open; k++) w.say(flood, { t: 'nothing' }); w.say(again, { t: 'hello', v: 2 });
   again.open = false; w.room.closed(again); for (let k = 0; k < 30; k++) w.pass(60000); const left = w.room.S.list.filter(m => who.includes(m.id)).length;
   if (flood.open) fault('200 messages at once are not punished', ''); else if (w.room.S.list.some(m => m.id === who[0])) fault('whoever is thrown out for too many messages stays in the list for ever (the room is never told that this connection is gone)', `${left} ghost(s) in the list after 30 minutes`); if (w.room.S.list.some(m => m.id === who[1])) fault('whoever says hello twice stays in the list for ever', '');
 }

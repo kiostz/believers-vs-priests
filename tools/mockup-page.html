@@ -81,6 +81,7 @@ figcaption { padding-top: 14px; } figcaption h3 { font-size: 16px; line-height: 
 
 <script src="../assets/art.js"></script>
 <script src="../assets/roles.js"></script>
+<script src="../assets/words.js"></script>
 <script src="../assets/ui.js"></script>
 <script src="../assets/screens.js"></script>
 <script>
@@ -133,7 +134,7 @@ const sample = n => {
     visit: { act: 'nicodemus', night: 7, lamp: .6, left: '0:14', awake: left('night7'), players: wall('night7', { Tom: { locked: true } }), passage: 'nicodemus' },
     wake: { act: 'wake', night: 6, lamp: .5, left: '0:15', awake: left('night7') - 2, players: wall('night7', { Mei: { out: true }, Grace: { out: true } }).map((p, i) => p.out ? { ...p, ...(seen.includes(p.name) || p.name === 'Mei' ? { locked: true } : { open: true }) } : { ...p, locked: true }), picked: id('Grace') },
     rise: { day: 6, lamp: .5, left: '0:05', awake: left('night7'), risen: [PEOPLE[id('Mei')], PEOPLE[id('Grace')]] },
-    end: { winner: 'Blue', day: big ? 10 : 7, won: true, why: 'Every Red player is asleep.', players: all, missions: [{ ok: true, text: 'Mei’s mission: Nicodemus turned Blue on night 7.' }] },
+    end: { winner: 'blue', day: big ? 10 : 7, won: true, why: 'Every Red player is asleep.', players: all, missions: [{ ok: true, text: 'Mei’s mission: Nicodemus turned Blue on night 7.' }] },
     desk: { ...talk, players: wall('day2', { Priya: { speaking: true } }), speaker: id('Priya'), said: '0:23', next: ['Tom'], hand: false },
   };
   const mine = { idle: 'believer', guard: 'peter', skill: 'nicodemus', visit: 'nicodemus', priests: 'priest', save: 'jesus', wake: 'jesus', sees: 'jesus', asleep: 'believer' }, and = a => a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];

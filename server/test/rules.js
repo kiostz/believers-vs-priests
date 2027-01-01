@@ -1,5 +1,6 @@
 /* Believers vs Priests: tests of the rules (../src/rules.js) against section 7 of the design.
  * Plain Node, no packages:  node test/rules.js   One line per group, exit code 1 if anything is wrong. */
+import words from '../../assets/words.js';
 import assert from 'node:assert/strict';
 import { TIMES, NOBODY, LAST_DAY, DECK, LEAST, MOST, total, suggest, wrong, adapt, seatOf, awake, side, lastChance, targets, deal, stop, won, over, act } from '../src/rules.js';
 import { view } from '../src/views.js';
@@ -33,7 +34,7 @@ const pass = (g, until) => { steps(g, until); return g; }; // at least one step 
 const pick = (g, i, k) => act(g, i, { do: 'pick', seat: k }), go = (g, i, k) => act(g, i, { do: 'act', seat: k }), say = (g, i, what) => act(g, i, { do: what });
 const use = (g, i, k) => { if (g.step === 'night') over(g); say(g, i, 'use'); pass(g, 'event'); go(g, i, k); return g; }; // one special skill tonight
 const elect = (g, k) => { if (g.step !== 'vote') pass(g, 'vote'); for (const i of awake(g)) pick(g, i, k); over(g); return g; }; // everybody votes for k
-const notes = (g, i) => g.seats[i].notes.join(' ');
+const notes = (g, i) => g.seats[i].notes.map(x => words.say(x)).join(' ');
 
 /* ---------- 7.3 ---------- */
 group('suggested mixes', () => {
@@ -54,7 +55,7 @@ group('which mixes may start, and Believers who come and go', () => {
   bad({ priest: 1, caiaphas: 1, believer: 6 }, null, 'Caiaphas without Samuel'); bad({ priest: 1, saul: 1, believer: 6 }, null, 'King Saul without Samuel');
   good({ priest: 2, believer: 4 }, '4 Blue, 2 Red'); bad({ priest: 3, believer: 4 }, null, '4 Blue, 3 Red'); bad({ priest: 2, samson: 1, believer: 3 }, null, 'Samson with 4 to 2'); good({ priest: 2, samson: 1, believer: 4 }, 'Samson with 5 to 2');
   bad({ priest: 2, samuel: 1, saul: 1, believer: 2 }, null, 'King Saul does not count as Blue'); good({ priest: 2, samuel: 1, saul: 1, believer: 3 }, '4 Blue, 2 Red and King Saul');
-  is(adapt({ priest: 2, believer: 5 }, 9), { priest: 2, believer: 7 }, 'two more people'); is(adapt({ priest: 3, believer: 5 }, 7), suggest(7), 'back to the suggestion'); is(adapt(null, 12), suggest(12), 'no mix of its own');
+  is(adapt({ priest: 2, believer: 5 }, 9), { priest: 2, believer: 7 }, 'two more people'); is(adapt({ priest: 3, believer: 5 }, 7), { priest: 3, believer: 4 }, 'never back to the suggestion, also if it does not fit'); is(adapt(null, 12), suggest(12), 'no mix of its own');
 });
 
 /* ---------- 7.4, main part ---------- */

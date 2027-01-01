@@ -1,5 +1,6 @@
 /* Setting players' cards, and the spectator (docs/specs/2026-12-30-set-cards-design.md, section 10).
  *   node server/test/cards.js */
+import words from '../../assets/words.js';
 import { Room, ROOM } from '../src/room.js';
 import { deal, suggest, DECK, awake } from '../src/rules.js';
 
@@ -17,7 +18,7 @@ const bench = (n, seed = 1) => {
     save: s => { b.state = s; }, line: (id, s) => { b.kept.set(id, s); }, lines: () => [...b.kept.keys()].sort().map(k => b.kept.get(k)), clear: () => b.kept.clear(), wipe: () => b.kept.clear(), wake: ms => { b.at = ms; },
   };
   b.room = new Room(io);
-  b.dial = (name, token) => { const c = { me: null, ok: false, ip: '1', got: [], keep() {}, name, token }; c.tell = o => b.room.message(c, json(o)); c.do = (what, more) => c.tell({ t: 'do', do: what, n: c.v.n, ...more }); b.conns.push(c); c.tell({ t: 'hello', v: 1, token }); if (!token) c.tell({ t: 'enter', name, look: 1 }); return c; };
+  b.dial = (name, token) => { const c = { me: null, ok: false, ip: '1', got: [], keep() {}, name, token }; c.tell = o => b.room.message(c, json(o)); c.do = (what, more) => c.tell({ t: 'do', do: what, n: c.v.n, ...more }); b.conns.push(c); c.tell({ t: 'hello', v: 2, token }); if (!token) c.tell({ t: 'enter', name, look: 1 }); return c; };
   b.hang = c => { b.conns = b.conns.filter(x => x !== c); b.room.closed(c); };
   b.pass = ms => { const end = b.t + ms; let r = 0; while (b.at && b.at <= end) { if (r++ > 20000) throw new Error('the clock never comes to rest'); b.t = Math.max(b.t, b.at); b.at = null; b.room.tick(); } b.t = end; };
   b.until = (fn, ms = 900 * MIN) => { const end = b.t + ms; while (!fn() && b.t < end) b.pass(b.at ? Math.max(1, b.at - b.t) : 1000); return !!fn(); };
@@ -78,7 +79,7 @@ job('set cards are cleared when the key moves', ok => {
 
 job('the mix changes under the set cards', ok => {
   const b = bench(9); b.set('Ben', 'priest'); b.set('Cleo', 'priest'); b.set('Dan', 'samson'); const c = { ...b.key.v.d.counts, priest: 1, believer: b.key.v.d.counts.believer + 1 }, before = b.list.slice(1).map(x => x.v.d);
-  b.key.tell({ t: 'mix', counts: c }); ok(b.mark('Ben') === 'priest' && !b.mark('Cleo') && b.mark('Dan') === 'samson', 'not the priest set last went back'); ok(/no longer fit/.test(b.key.v.d.note), 'the key holder is not told'); ok(before.length && b.list.slice(1).every(x => !x.v.d.note), 'others are told');
+  b.key.tell({ t: 'mix', counts: c }); ok(b.mark('Ben') === 'priest' && !b.mark('Cleo') && b.mark('Dan') === 'samson', 'not the priest set last went back'); ok(/no longer fit/.test(words.say(b.key.v.d.note)), 'the key holder is not told'); ok(before.length && b.list.slice(1).every(x => !x.v.d.note), 'others are told');
   b.key.tell({ t: 'mix', counts: { ...c, samson: 0, believer: c.believer + 1 } }); ok(!b.mark('Dan'), 'Samson is out of the mix but still set'); b.set('Dan', 'peter'); ok(!b.key.v.d.note, 'the line stays');
   const d = bench(9); d.set('Cleo', 'jesus'); d.set('Ben', 'samuel'); d.hang(d.list[8]); d.pass(ROOM.away + 1000); ok(!d.mark('Cleo') && d.mark('Ben') === 'samuel', 'with 8 players there is no Jesus');
   const e = bench(9); e.set('Ben', 'samuel'); e.key.do('kick', { seat: 1, name: 'Ben' }); ok(!e.S.set.length && !e.key.v.d.note, 'the card of somebody who left');
@@ -86,7 +87,7 @@ job('the mix changes under the set cards', ok => {
 
 job('the start without somebody', ok => {
   const go = (role, all = 9) => { const b = bench(all); b.set('Cleo', role); b.key.do('start'); for (const p of b.list.slice(1, -1)) p.do('here'); b.pass(ROOM.roll + 500); ok(b.key.v.d.box === 'missing', 'nobody is missing'); b.key.do('without'); return b; };
-  const a = go('jesus'); ok(!a.g && !a.S.roll, 'the game started without Jesus in the mix'); ok(a.mark('Cleo') === 'jesus' && /^Without Ida the set cards do not fit/.test(a.key.v.d.note), 'the key holder is not told who and what'); ok(a.list.slice(1).every(c => c.v.s === 'room' && !c.v.d.note && !c.v.d.box), 'the others are not simply back in the room');
+  const a = go('jesus'); ok(!a.g && !a.S.roll, 'the game started without Jesus in the mix'); ok(a.mark('Cleo') === 'jesus' && /^Without Ida the set cards do not fit/.test(words.say(a.key.v.d.note)), 'the key holder is not told who and what'); ok(a.list.slice(1).every(c => c.v.s === 'room' && !c.v.d.note && !c.v.d.box), 'the others are not simply back in the room');
   const b = go('samuel'); ok(b.g && b.role('Cleo') === 'samuel', 'cards that fit do not start');
 });
 
@@ -105,7 +106,7 @@ job('the spectator: sees everything, does nothing, comes back', ok => {
     for (let r = 0; b.g && r < 6000; r++) {
       if (b.g.n !== last) {
         last = b.g.n; const g = b.g, d = me.v.d; steps.add(g.step + (g.step === 'news' ? g.news.kind : '')); ok(me.v.s === 'watch' && me.v.n === g.n && me.v.ends === g.ends, `${g.step}: not the watch screen`);
-        ok(json(d.players.map(p => p.role)) === json(g.seats.map(p => p.role)) && json(d.players.map(p => !p.out)) === json(g.seats.map(p => p.up)), `${g.step}: a role or a lamp is wrong`); ok(Array.isArray(d.lines) && d.lines.every(x => typeof x === 'string' && !/undefined|null|NaN/.test(x)), `${g.step}: ${json(d.lines)}`);
+        ok(json(d.players.map(p => p.role)) === json(g.seats.map(p => p.role)) && json(d.players.map(p => !p.out)) === json(g.seats.map(p => p.up)), `${g.step}: a role or a lamp is wrong`); ok(Array.isArray(d.lines) && d.lines.every(x => ['en', 'zh'].every(l => words.say(x, l) && !/undefined|null|NaN|\[object/.test(words.say(x, l)))), `${g.step}: ${json(d.lines)}`);
         const was = json({ ...b.S, list: 0 }); for (const what of [...DO, 'stop', 'start', 'here', 'without', 'addbot']) me.do(what, { seat: tap(16) }); me.tell({ t: 'pick', n: me.v.n, seat: 1 }); me.tell({ t: 'say', n: me.v.n, text: 'I know it' }); me.tell({ t: 'enter', name: 'Zed', look: 3 }); ok(json({ ...b.S, list: 0 }) === was && !b.S.list.some(m => m.name === 'Zed'), `${g.step}: the spectator changed something`);
         const old = json([me.v.s, me.v.d]), talk = json(me.chat), low = json(me.whisper || []); b.hang(me); const c = b.dial('', me.token); ok(b.g.n === last && json([c.v.s, c.v.d]) === old, `${g.step}: coming back shows something else`); if (g.step === 'night') ok(json(c.whisper || []) === low, 'the whispers after a reload'); ok(json(c.chat) === talk, 'the talk after a reload'); b.list[0] = b.key = me = c;
       }

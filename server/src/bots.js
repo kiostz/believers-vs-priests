@@ -4,8 +4,8 @@
 import { NOBODY } from './rules.js';
 
 export const NAMES = ['Grace', 'Ben', 'Mei', 'Tom', 'Priya', 'Aaron', 'Marco', 'Leo', 'Amara', 'Jun', 'Sofia', 'Omar', 'Hana', 'Theo', 'Ada', 'Lin', 'Ravi', 'Ida', 'Kofi', 'Noor', 'Hugo', 'Samir', 'Victor', 'Daniel', 'Kelly', 'Max', 'Nina', 'Elif', 'Bruno', 'Yara', 'Felix', 'Greta', 'Ivan', 'Lucia', 'Emil', 'Zara', 'Otto', 'Mila', 'Rosa', 'Finn', 'Alma', 'Karim', 'Vera', 'Pablo', 'Ines', 'Hugh', 'Tara', 'Nils', 'Edith', 'Raul', 'Maja', 'Jonas', 'Leila', 'Oscar']; // twice as many as the room holds: some may be taken
-/* What a bot says by day. n: somebody who is awake. No line may hint at a role or a side. */
-export const SAY = [n => `${n} is very quiet today.`, n => `What do you think, ${n}?`, n => `I am not sure about ${n}.`, n => `${n}, where did you look last night?`, n => `I would listen to ${n}.`, () => 'Who has something to say?', () => 'Let us not hurry.', () => 'I have no idea yet.', () => 'Somebody here is not telling the truth.', () => 'I slept badly.', () => 'We should all vote today.', () => 'That was a strange night.'];
+/* What a bot says by day: a code in assets/words.js. n: somebody who is awake. No line may hint at a role or a side. */
+export const SAY = [...['quiet', 'think', 'unsure', 'where', 'listen'].map(k => name => ({ k: 'bot.' + k, name })), ...['who', 'hurry', 'idea', 'truth', 'slept', 'vote', 'strange'].map(k => () => ({ k: 'bot.' + k }))];
 
 /* What this view asks its player to do, in one word, or '' if there is nothing to do. */
 export const need = ([s, d]) => {
@@ -32,10 +32,10 @@ export const choose = ([s, d], pals, rnd) => {
     case 'close': return [act('sleep')];
     case 'save': return [act(any(['save', 'sleep']))];
     case 'skill': return [act(any(['use', 'keep']))];
-    case 'say': { const others = seats.filter(k => k !== d.me && !d.players[k].out); return others.length ? [{ t: 'say', text: any(SAY)(d.players[any(others)].name) }] : []; }
+    case 'say': { const others = seats.filter(k => k !== d.me && !d.players[k].out); return others.length ? [{ t: 'say', line: any(SAY)(d.players[any(others)].name) }] : []; }
     case 'vote': {
       if (d.cross) return [act('done')];
-      const others = seats.filter(k => k !== d.me && !d.players[k].out && !pals.includes(k)), looked = d.notes.map(t => t.replace(/^Night \d+: /, '')), red = d.role === 'samuel' ? others.filter(k => looked.includes(`${d.players[k].name} looked Red.`)) : [];
+      const others = seats.filter(k => k !== d.me && !d.players[k].out && !pals.includes(k)), red = d.role === 'samuel' ? others.filter(k => d.notes.some(x => x.k === 'note.look' && x.side === 'red' && x.name === d.players[k].name)) : [];
       return [pick(red.length ? any(red) : !others.length || rnd(7) === 0 ? NOBODY : any(others)), act('done')];
     }
     default: return [];

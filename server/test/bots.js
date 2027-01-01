@@ -2,6 +2,7 @@
  *   node server/test/bots.js */
 import { Room, ROOM } from '../src/room.js';
 import { need, choose, SAY } from '../src/bots.js';
+import words from '../../assets/words.js';
 import { deal, act, over, suggest, targets, awake } from '../src/rules.js';
 import { view } from '../src/views.js';
 
@@ -15,7 +16,7 @@ const bench = () => {
     now: () => b.t, rnd, token: () => String(++serial).padStart(6, '0') + Math.random().toString(36).padEnd(20, 'x'), conns: () => [...b.conns], seen: () => b.t, send: (c, s) => { const m = JSON.parse(s); c.got.push(m); if (m.t === 'view') c.v = m; if (m.t === 'you') c.token = m.token; }, drop: c => { b.conns = b.conns.filter(x => x !== c); },
     save: s => { if (s !== b.state) b.saves++; b.state = s; }, line: (id, s) => { b.saves++; b.kept.set(id, s); }, lines: () => [...b.kept.keys()].sort().map(k => b.kept.get(k)), clear: () => b.kept.clear(), wipe: () => b.kept.clear(), wake: ms => { if (ms !== b.at) b.saves++; b.at = ms; },
   });
-  b.dial = (name, token) => { const c = { me: null, ok: false, ip: '1', got: [], keep() {}, name }; c.tell = o => b.room.message(c, json(o)); c.do = (what, more) => c.tell({ t: 'do', do: what, n: c.v.n, ...more }); b.conns.push(c); c.tell({ t: 'hello', v: 1, token }); if (!token && name) c.tell({ t: 'enter', name, look: 1 }); return c; };
+  b.dial = (name, token) => { const c = { me: null, ok: false, ip: '1', got: [], keep() {}, name }; c.tell = o => b.room.message(c, json(o)); c.do = (what, more) => c.tell({ t: 'do', do: what, n: c.v.n, ...more }); b.conns.push(c); c.tell({ t: 'hello', v: 2, token }); if (!token && name) c.tell({ t: 'enter', name, look: 1 }); return c; };
   b.hang = c => { b.conns = b.conns.filter(x => x !== c); b.room.closed(c); };
   b.pass = ms => { const end = b.t + ms; let r = 0; while (b.at && b.at <= end) { if (r++ > 20000) throw new Error('the clock never comes to rest'); b.t = Math.max(b.t, b.at); b.at = null; b.room.tick(); } b.t = end; };
   b.until = (fn, ms = 600 * MIN) => { const end = b.t + ms; while (!fn() && b.t < end) b.pass(b.at ? Math.max(1, b.at - b.t) : 1000); return !!fn(); };
@@ -45,8 +46,8 @@ job('the choices: always allowed, everybody equally likely', ok => {
   for (const k of ['attack', 'samuel', 'peter', 'samson', 'saul', 'nicodemus', 'judas', 'caiaphas']) { const s = seen[k]; if (!ok(s && s.n > 30, `${k}: hardly ever seen (${s && s.n})`)) continue; const off = 5 * Math.sqrt(s.sum); ok(Math.abs(s.first - s.sum) < off && Math.abs(s.last - s.sum) < off, `${k}: not everybody is equally likely (${s.first}, ${s.last}, expected ${s.sum.toFixed(0)})`); }
 });
 job('voting: Samuel follows what he saw, and nobody now and then', ok => {
-  const players = ['Ann', 'Ben', 'Cleo', 'Dan'].map(name => ({ name })), v = (role, notes, more = {}) => ['vote', { me: 0, role, notes, players: players.map((p, k) => ({ ...p, ...(more[k] || {}) })), picked: null, waiting: 0 }], seat = (...a) => choose(v(...a), [], rnd).find(x => x.t === 'pick').seat, many = (...a) => new Set(Array.from({ length: 400 }, () => seat(...a)));
-  const red = many('samuel', ['Night 1: Ben looked Blue.', 'Night 2: Cleo looked Red.']); ok(red.size === 1 && red.has(2), 'he votes for the Red one'); ok(many('samuel', ['Night 2: Cleo looked Red.'], { 2: { out: true } }).size === 3, 'not if that one is asleep'); ok(many('peter', ['Night 2: Cleo looked Red.']).size === 4, 'only Samuel, and everybody else chooses freely, or nobody');
+  const looked = (name, side) => ({ k: 'note.look', round: 2, name, side }), players = ['Ann', 'Ben', 'Cleo', 'Dan'].map(name => ({ name })), v = (role, notes, more = {}) => ['vote', { me: 0, role, notes, players: players.map((p, k) => ({ ...p, ...(more[k] || {}) })), picked: null, waiting: 0 }], seat = (...a) => choose(v(...a), [], rnd).find(x => x.t === 'pick').seat, many = (...a) => new Set(Array.from({ length: 400 }, () => seat(...a)));
+  const red = many('samuel', [looked('Ben', 'blue'), looked('Cleo', 'red')]); ok(red.size === 1 && red.has(2), 'he votes for the Red one'); ok(many('samuel', [looked('Cleo', 'red')], { 2: { out: true } }).size === 3, 'not if that one is asleep'); ok(many('peter', [looked('Cleo', 'red')]).size === 4, 'only Samuel, and everybody else chooses freely, or nobody');
   ok(choose(['vote', { me: 0, role: 'jesus', notes: [], players, cross: true, waiting: 0 }], [], rnd).map(a => a.do).join() === 'done', 'on the cross: only done');
 });
 job('in the room: adding, sending out, making place', ok => {
@@ -141,6 +142,6 @@ job('Samson: 3 seconds after the choice', ok => {
   let n = 0; for (let r = 0; r < 200 && n < 10; r++) { const b = bench(), a = b.dial('Ann'); b.add(a, 9); b.start(a); a.do('ready'); if (!b.until(() => !b.g || b.g.step === 'samson', 20 * MIN) || !b.g) continue; const at = b.t; if (b.g.falling === 0) { b.pass(2000); a.do('act', { seat: targets(b.g, 0, 'samson')[0] }); ok(b.g.ends - b.t === 3000, `${(b.g.ends - b.t) / 1000} s are left`); n++; continue; } b.until(() => !b.g || b.g.step !== 'samson'); n++; ok(b.t - at <= 19000, `with a bot it takes ${(b.t - at) / 1000} s`); }
   ok(n >= 10, `Samson seen ${n} times`);
 });
-job('the ready-made lines', ok => { ok(SAY.every(f => f('Ben').length <= 240), 'short enough'); ok(!/priest|jesus|samuel|judas|red|blue|believer|role|card/i.test(SAY.map(f => f('Ben')).join(' ')), 'they name no role and no side'); });
+job('the ready-made lines', ok => { const all = ['en', 'zh'].flatMap(l => SAY.map(f => words.say(f('Ben'), l))); ok(all.every(x => x && x.length <= 240), 'short enough'); ok(!/priest|jesus|samuel|judas|red|blue|believer|role|card|祭司|耶稣|撒母耳|犹大|红方|蓝方|信徒|身份|牌/i.test(all.join(' ') + json(SAY.map(f => f('Ben')))), 'they name no role and no side'); });
 
 console.log(failed ? `${failed} groups failed` : 'All groups passed'); process.exitCode = failed ? 1 : 0;

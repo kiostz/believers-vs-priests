@@ -4,15 +4,15 @@
  *   save(text) the whole state · line(id, text) one chat line · lines() all of them · clear() forget the chat · wipe() forget everything · wake(ms) call tick() then
  * A connection c has c.me (the member it belongs to, or null), c.ok (it has said hello), c.ip, c.last (a sign for the last view it got), and c.keep(), which stores these four. */
 import roles from '../../assets/roles.js';
-import { TIMES, LEAST, MOST, DECK, MAX, adapt, wrong, suggest, total, deal, act, over, stop, awake, list, settled, least, PACE, pace } from './rules.js';
+import { TIMES, LEAST, MOST, DECK, MAX, adapt, wrong, suggest, deal, act, over, stop, awake, settled, least, PACE, pace } from './rules.js';
 import { view, watching, ending } from './views.js';
 import { NAMES, need, choose } from './bots.js';
 
-const SEC = 1000, OLDEST = 1, CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0, O, 1, I, L
+const SEC = 1000, OLDEST = 2, CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0, O, 1, I, L
 export const ROOM = { away: 120 * SEC, bot: 120 * SEC, empty: 1800 * SEC, roll: 20 * SEC, key: 20 * SEC, again: 60 * SEC, sign: 60 * SEC, near: 120 * SEC, silent: 60 * SEC };
 const clean = (s, max) => [...(typeof s === 'string' ? s : '').normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
 const alike = s => s.normalize('NFKD').toLowerCase().replace(/[\p{Mn}\p{Cf}\s\p{P}\u115f\u1160\u2800\u3164\uffa0]/gu, ''); // Ben, ben and B.e.n are the same name
-const TAKEN = new Set(['you', 'nobody', 'saul', 'medium', ...Object.values(roles.ROLES).map(r => alike(r.name))]);
+const TAKEN = new Set(['you', 'nobody', 'saul', 'medium', '你', '无人', '扫罗', ...Object.values(roles.ROLES).flatMap(r => [alike(r.name), alike(r.zh.name)])]);
 const SENT = '{"t":"no","why":"sent"}';
 const fresh = () => ({ v: 1, list: [], key: null, mix: null, minutes: 5, roll: null, want: null, asked: 0, game: null, done: null, lines: 0, whispers: 0, empty: 0, set: [], watch: false, note: '' });
 
@@ -32,7 +32,7 @@ export class Room {
   watches(m) { return !!m && !!this.S.game && this.S.game.watch === m.id; } // the spectator of the running game
   players() { const S = this.S; return S.watch ? S.list.filter(m => m.id !== S.key) : S.list; } // in the room: everybody who gets a card in the next game
   size() { return Math.max(LEAST, this.players().length); }
-  mix() { const S = this.S; return S.mix && S.fits === false ? S.mix : adapt(S.mix, this.size()); }
+  mix() { return this.S.mix || suggest(this.size()); }
   enough(who) { return who.length >= LEAST && who.some(m => !m.bot); } // a game needs at least one person, or its clock would stand still
   here() { return this.players().filter(m => this.S.roll.yes.includes(m.id)); }
   near() { const now = this.io.now(); return this.S.game.ids.filter(id => { const m = this.S.list.find(x => x.id === id); return m && !m.bot && (this.on(id) || now - m.off < ROOM.near); }); } // had a connection during the last 2 minutes
@@ -49,13 +49,13 @@ export class Room {
     if (m && m.fin != null && S.done) return { s: 'end', d: { ...ending(S.done, m.fin), ...box }, n: 0 };
     if (!m || g) return { s: 'enter', d: { inside: S.list.length, full: !m && S.list.length >= MOST && !S.list.some(x => x.bot), playing, member: !!m, ...box }, n: 0 };
     const mine = m.id === S.key, set = id => (mine && this.set().find(x => x.id === id)) || null; // which cards are set, only the key holder may know
-    return { s: 'room', d: { players: S.list.map(x => ({ name: x.name, look: x.look, ...(x.bot ? { bot: true } : this.on(x.id) ? {} : { out: true }), ...(x.id === S.key ? { tag: 'key', ...(S.watch ? { watch: true } : {}) } : {}), ...(set(x.id) ? { set: set(x.id).role } : {}) })), plays: this.players().length, ...(mine && S.note ? { note: S.note } : {}), me: S.list.indexOf(m), host: S.list.findIndex(x => x.id === S.key), counts: this.mix(), wrong: this.wrong(), own: !!S.mix, minutes: S.minutes, pace: pace(S), calling: !!S.roll, asking: S.want ? (S.want.id === m.id ? 'You have' : (S.list.find(x => x.id === S.want.id) || {}).name + ' has') : '', ...box }, n: 0 };
+    return { s: 'room', d: { players: S.list.map(x => ({ name: x.name, look: x.look, ...(x.bot ? { bot: true } : this.on(x.id) ? {} : { out: true }), ...(x.id === S.key ? { tag: 'key', ...(S.watch ? { watch: true } : {}) } : {}), ...(set(x.id) ? { set: set(x.id).role } : {}) })), plays: this.players().length, ...(mine && S.note ? { note: S.note } : {}), me: S.list.indexOf(m), host: S.list.findIndex(x => x.id === S.key), counts: this.mix(), wrong: this.wrong(), own: !!S.mix, minutes: S.minutes, pace: pace(S), calling: !!S.roll, asking: S.want ? S.want.id === m.id || (S.list.find(x => x.id === S.want.id) || {}).name : '', ...box }, n: 0 };
   }
-  wrong() { const S = this.S, n = this.size(); return S.fits === false ? wrong(S.mix, n) : ''; }
+  wrong() { return wrong(this.mix(), this.size()); }
   box(m) {
     const S = this.S, r = S.roll, name = id => (S.list.find(x => x.id === id) || {}).name;
     if (r && !r.yes.includes(m.id) && this.players().includes(m)) return { box: 'here' };
-    if (r && r.ask && m.id === S.key) return { box: 'missing', boxData: { names: list(this.players().filter(x => !r.yes.includes(x.id)).map(x => x.name)) } };
+    if (r && r.ask && m.id === S.key) return { box: 'missing', boxData: { names: this.players().filter(x => !r.yes.includes(x.id)).map(x => x.name) } };
     if (S.want && m.id === S.key) return { box: 'asked', boxData: { name: name(S.want.id) } };
     return {};
   }
@@ -89,14 +89,14 @@ export class Room {
       for (const k in g.mind) if (g.mind[k].at) t.push(g.mind[k].at); if (g.ends) for (const m of S.list) if (m.off && m.off + ROOM.bot > now && g.ids.includes(m.id)) t.push(m.off + ROOM.bot); } else for (const m of S.list) if (m.off) t.push(m.off + ROOM.away);
     return t.length ? Math.max(now + 50, Math.min(...t)) : null;
   }
-  tidy() { // the key always has an owner, and a changed mix follows the number of people
+  tidy() { // the key always has an owner, and the Believers of a changed mix follow the number of people
     const S = this.S; if (!S.game && !S.list.some(m => !m.bot)) S.list = []; // bots do not stay alone
     this.holder();
     if (S.want && (!S.list.some(m => m.id === S.want.id) || S.want.id === S.key)) S.want = null;
     const n = this.size();
-    if (S.mix && S.n !== n) { S.mix = { ...S.mix, believer: Math.max(0, (S.mix.believer || 0) + n - total(S.mix)) }; if (wrong(S.mix, n)) S.mix = null; }
-    S.n = n; S.fits = !S.mix || !wrong(S.mix, n);
-    if (!S.game && this.set().length) { const all = S.set.filter(x => S.list.some(m => m.id === x.id)), keep = this.fitting(all, this.mix()); if (keep.length < all.length) S.note = 'Some set cards no longer fit. They are by chance again.'; S.set = keep; }
+    if (S.mix && S.n !== n) S.mix = adapt(S.mix, n);
+    S.n = n;
+    if (!S.game && this.set().length) { const all = S.set.filter(x => S.list.some(m => m.id === x.id)), keep = this.fitting(all, this.mix()); if (keep.length < all.length) S.note = { k: 'room.unset' }; S.set = keep; }
   }
 
   /* ---------- the cards that the key holder sets, and the spectator ---------- */
@@ -117,7 +117,7 @@ export class Room {
     const g = this.S.game, now = this.io.now(); if (!g) return; if (!g.ends) { g.mind = {}; return; } // nobody is there: they wait too
     const mind = g.mind = g.mind || {}, seats = g.ids.map((id, k) => k), pals = k => (g.night && g.night.pack.includes(k) ? g.night.pack : []);
     for (const k of seats) if (mind[k] && mind[k].at && mind[k].at <= now && this.played(k) && this.S.game === g) {
-      const v = view(g, k), n = g.n, c = { me: g.ids[k], ok: true, keep() {} }; mind[k].at = 0; if (mind[k].key !== this.wish(k, v)) continue;
+      const v = view(g, k), n = g.n, c = { me: g.ids[k], ok: true, bot: true, keep() {} }; mind[k].at = 0; if (mind[k].key !== this.wish(k, v)) continue;
       if (need(v) === 'say') { const s = g.spoke[k]; g.spoke[k] = [g.round, s && s[0] === g.round ? s[1] + 1 : 1]; }
       for (const a of choose(v, pals(k), n => this.io.rnd(n))) this.handle(c, { ...a, n }, now);
     }
@@ -182,7 +182,9 @@ export class Room {
   deal() {
     this.holder(); // somebody may have left just now
     const S = this.S, io = this.io, who = this.here(), mix = adapt(S.mix, who.length), cards = this.set().filter(x => who.some(m => m.id === x.id)); if (!this.enough(who)) return;
-    if (this.fitting(cards, mix).length < cards.length) { const out = this.players().filter(m => !who.includes(m)).map(m => m.name); S.roll = null; S.note = `${out.length ? `Without ${list(out)} the` : 'The'} set cards do not fit. Change a card or the roles.`; return; }
+    const names = this.players().filter(m => !who.includes(m)).map(m => m.name), bad = wrong(mix, who.length); // nothing is changed silently here: the game would start at once with a setup nobody chose
+    if (bad) { S.roll = null; S.note = { k: 'room.misfit', names, why: bad }; return; }
+    if (this.fitting(cards, mix).length < cards.length) { S.roll = null; S.note = { k: 'room.misset', names }; return; }
     const watch = S.watch ? S.key : null, code = () => Array.from({ length: 6 }, () => CHARS[io.rnd(CHARS.length)]).join(''), codes = new Set();
     while (codes.size < who.length) codes.add(code());
     S.roll = null; S.done = null; S.lines = 0; S.whispers = 0; io.clear(); for (const m of S.list) m.fin = null;
@@ -222,13 +224,14 @@ export class Room {
       case 'mix': {
         if (!key || g || S.roll || !m.counts || typeof m.counts !== 'object') return; const d = {};
         for (const r of DECK) { const n = m.counts[r]; if (Number.isInteger(n) && n > 0) d[r] = Math.min(n, MAX[r] || 1); }
-        S.mix = d; S.n = this.size(); return;
+        S.mix = d; S.n = this.size(); S.note = ''; return;
       }
-      case 'suggest': if (key && !g && !S.roll) S.mix = null; return;
+      case 'suggest': if (key && !g && !S.roll) { S.mix = null; S.note = ''; } return;
       case 'minutes': if (key && !g && Number.isInteger(m.minutes)) S.minutes = Math.min(10, Math.max(1, m.minutes)); return;
       case 'pace': if (key && !g && typeof m.what === 'string' && Object.hasOwn(PACE, m.what) && Number.isInteger(m.seconds)) { const [low, high] = PACE[m.what]; S.pace = { ...pace(S), [m.what]: Math.min(high, Math.max(low, m.seconds)) }; } return;
       case 'say': {
-        if (i < 0 || m.n !== g.n) return; const words = clean(m.text, 240); if (!words) return; const talk = g.step === 'talk' && g.seats[i].up;
+        if (i < 0 || m.n !== g.n) return; const words = c.bot === true ? m.line : clean(m.text, 240); // a bot says a code, which each phone puts into words; what comes from a phone is always plain text
+        if (!words) return; const talk = g.step === 'talk' && g.seats[i].up;
         if (!talk && !(g.step === 'night' && g.night.pack.includes(i))) return;
         c.said = (c.said || []).filter(t => now - t < 60 * SEC); if (c.said.length >= 20 || c.said.filter(t => now - t < 5 * SEC).length >= 5) return 'fast'; c.said.push(now);
         const o = { who: i, text: words }; if (talk) this.line(o); else this.whisper(o); return;
